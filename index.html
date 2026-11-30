@@ -142,12 +142,22 @@
     }
 
     .btn-danger {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #b91c1c;
+    }
+
+    .btn-danger-soft {
       background: #fef2f2;
       border-color: #fecaca;
       color: var(--warn-text);
     }
 
-    .btn-danger:hover:not(:disabled) {
+    .btn-danger-soft:hover:not(:disabled) {
       background: #fee2e2;
     }
 
@@ -427,6 +437,16 @@
       gap: 6px;
     }
 
+    .vending-edit-panel {
+      background: #ffffff;
+      border: 1px solid #bfdbfe;
+      border-radius: 11px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
     .inline-edit-row {
       display: flex;
       align-items: center;
@@ -482,6 +502,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .category-label-group {
@@ -633,6 +654,59 @@
       border-radius: 7px;
     }
 
+    /* Popup modal de advertencia permanente */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 430px;
+      background: var(--bg-card);
+      border: 1px solid #fecaca;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--warn-text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-body {
+      font-size: 0.88rem;
+      color: var(--text-main);
+      line-height: 1.5;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
     .footer-note {
       text-align: center;
       font-size: 0.78rem;
@@ -735,8 +809,20 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Inventario Vending</h2>
-            <p class="panel-desc">Edita nombres, subsecciones (máx. 4) y productos</p>
+            <p class="panel-desc">Máx. 60 productos por vending machine</p>
           </div>
+          <button
+            class="icon-btn"
+            id="addVendingMachineBtn"
+            type="button"
+            title="Agregar nueva vending machine"
+            aria-label="Agregar nueva vending machine"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14" />
+              <path d="M5 12h14" />
+            </svg>
+          </button>
         </div>
 
         <div class="vending-sections" id="vendingSectionsContainer"></div>
@@ -748,9 +834,27 @@
     </p>
   </div>
 
+  <!-- POPUP DE ADVERTENCIA PARA ELIMINAR VENDING MACHINE -->
+  <div class="modal-backdrop" id="deleteVendingModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-card">
+      <div class="modal-title" id="deleteModalTitle">
+        <span>⚠️</span>
+        <span>Advertencia: eliminar vending machine</span>
+      </div>
+      <p class="modal-body" id="deleteModalMessage">
+        Estás a punto de eliminar esta vending machine. Este cambio es permanente y no se puede deshacer.
+      </p>
+      <div class="modal-actions">
+        <button class="btn" id="cancelDeleteVendingBtn" type="button">Cancelar</button>
+        <button class="btn btn-danger" id="confirmDeleteVendingBtn" type="button">Eliminar permanentemente</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    const STORAGE_KEY = "lavanderia_cleo_state_v7";
+    const STORAGE_KEY = "lavanderia_cleo_state_v8";
     const MAX_SUBSECTIONS = 4;
+    const MAX_PRODUCTS_PER_VENDING = 60;
 
     const INITIAL_STATE = {
       dailySales: {
@@ -885,10 +989,10 @@
     let machineChart = null;
     let timelineChart = null;
 
-    // Estado transitorio de edición en UI
     let editingVendingId = null;
-    let editingCategoryKey = null; // `${vendingId}::${categoryId}`
-    let editingProductKey = null; // `${vendingId}::${categoryId}::${itemId}`
+    let editingCategoryKey = null;
+    let editingProductKey = null;
+    let pendingDeleteVendingId = null;
 
     const eurFormatter = new Intl.NumberFormat("es-ES", {
       style: "currency",
@@ -1199,6 +1303,60 @@
       `;
     }
 
+    function addVendingMachine() {
+      const nextNum = state.vendings.length + 1;
+      const newVending = {
+        id: `vending-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: `Vending #${nextNum}`,
+        categories: [
+          {
+            id: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: "Productos",
+            items: [
+              {
+                id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                name: "Producto 1",
+                stock: 6,
+                minStock: 4,
+                price: 1.50
+              }
+            ]
+          }
+        ]
+      };
+
+      state.vendings.push(newVending);
+      saveState();
+      renderVendingInventory();
+    }
+
+    function openDeleteVendingModal(vendingId) {
+      const vending = state.vendings.find((v) => v.id === vendingId);
+      if (!vending) return;
+
+      pendingDeleteVendingId = vendingId;
+      document.getElementById("deleteModalMessage").innerHTML =
+        `Estás a punto de eliminar la vending machine <strong>«${escapeHtml(vending.name)}»</strong> y todo su inventario. Este cambio es <strong>permanente</strong> y no se puede deshacer.`;
+      document.getElementById("deleteVendingModal").classList.add("open");
+    }
+
+    function closeDeleteVendingModal() {
+      pendingDeleteVendingId = null;
+      document.getElementById("deleteVendingModal").classList.remove("open");
+    }
+
+    function confirmDeleteVendingMachine() {
+      if (!pendingDeleteVendingId) return;
+
+      state.vendings = state.vendings.filter((v) => v.id !== pendingDeleteVendingId);
+      if (editingVendingId === pendingDeleteVendingId) {
+        editingVendingId = null;
+      }
+      closeDeleteVendingModal();
+      saveState();
+      renderVendingInventory();
+    }
+
     function startEditVending(vendingId) {
       editingVendingId = vendingId;
       renderVendingInventory();
@@ -1222,7 +1380,7 @@
         }
       }
       editingVendingId = null;
-      renderAll();
+      renderVendingInventory();
     }
 
     function startEditCategory(vendingId, categoryId) {
@@ -1256,19 +1414,24 @@
       const vending = state.vendings.find((v) => v.id === vendingId);
       if (!vending || vending.categories.length >= MAX_SUBSECTIONS) return;
 
+      const totalProducts = getAllVendingItems(vending).length;
+      const initialItems = totalProducts < MAX_PRODUCTS_PER_VENDING
+        ? [
+            {
+              id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              name: "Nuevo producto",
+              stock: 6,
+              minStock: 4,
+              price: 1.50
+            }
+          ]
+        : [];
+
       const nextIndex = vending.categories.length + 1;
       const newCategory = {
         id: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         name: `Sección ${nextIndex}`,
-        items: [
-          {
-            id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            name: "Nuevo producto",
-            stock: 6,
-            minStock: 4,
-            price: 1.50
-          }
-        ]
+        items: initialItems
       };
 
       vending.categories.push(newCategory);
@@ -1280,7 +1443,9 @@
     function addProductToCategory(vendingId, categoryId) {
       const vending = state.vendings.find((v) => v.id === vendingId);
       const category = vending?.categories.find((c) => c.id === categoryId);
-      if (!category) return;
+      if (!vending || !category) return;
+
+      if (getAllVendingItems(vending).length >= MAX_PRODUCTS_PER_VENDING) return;
 
       const newProduct = {
         id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1392,7 +1557,7 @@
                     <input id="prod-min-${item.id}" type="number" step="1" min="0" value="${item.minStock}" />
                   </div>
                   <div class="product-edit-actions">
-                    <button class="btn btn-danger mini-btn" type="button" onclick="deleteProduct('${vendingId}', '${categoryId}', '${item.id}')">
+                    <button class="btn btn-danger-soft mini-btn" type="button" onclick="deleteProduct('${vendingId}', '${categoryId}', '${item.id}')">
                       Eliminar
                     </button>
                     <div class="edit-save-group">
@@ -1413,43 +1578,69 @@
     function renderVendingInventory() {
       const sectionsContainer = document.getElementById("vendingSectionsContainer");
 
+      if (!state.vendings.length) {
+        sectionsContainer.innerHTML = `
+          <div class="vending-subsection">
+            <p class="inv-price">No hay vending machines configuradas. Pulsa <strong>+</strong> arriba para agregar una.</p>
+          </div>
+        `;
+        return;
+      }
+
       sectionsContainer.innerHTML = state.vendings
         .map((vending) => {
           const allItems = getAllVendingItems(vending);
+          const productCount = allItems.length;
+          const atProductLimit = productCount >= MAX_PRODUCTS_PER_VENDING;
           const isEditingVending = editingVendingId === vending.id;
           const canAddSubsection = vending.categories.length < MAX_SUBSECTIONS;
 
-          const headerHtml = isEditingVending
-            ? `
-              <div class="inline-edit-row">
-                <input
-                  id="vending-name-input-${vending.id}"
-                  class="inline-input"
-                  type="text"
-                  value="${escapeHtml(vending.name)}"
-                  onkeydown="if(event.key==='Enter') saveEditVending('${vending.id}'); if(event.key==='Escape') cancelEditVending();"
-                />
-                <button class="btn btn-primary mini-btn" type="button" onclick="saveEditVending('${vending.id}')">Guardar</button>
-                <button class="btn mini-btn" type="button" onclick="cancelEditVending()">Cancelar</button>
+          const headerHtml = `
+            <div class="subsection-header">
+              <h3 class="subsection-title">${escapeHtml(vending.name)}</h3>
+              <div class="subsection-right">
+                <span class="inv-price">${productCount} / ${MAX_PRODUCTS_PER_VENDING} productos</span>
+                <button
+                  class="icon-btn"
+                  type="button"
+                  title="Editar o eliminar vending machine"
+                  aria-label="Editar o eliminar ${escapeHtml(vending.name)}"
+                  onclick="${isEditingVending ? "cancelEditVending()" : `startEditVending('${vending.id}')`}"
+                >
+                  ${pencilSvg}
+                </button>
               </div>
-            `
-            : `
-              <div class="subsection-header">
-                <h3 class="subsection-title">${escapeHtml(vending.name)}</h3>
-                <div class="subsection-right">
-                  <span class="inv-price">${allItems.length} productos</span>
+            </div>
+            ${
+              isEditingVending
+                ? `
+              <div class="vending-edit-panel">
+                <div class="inline-edit-row">
+                  <input
+                    id="vending-name-input-${vending.id}"
+                    class="inline-input"
+                    type="text"
+                    value="${escapeHtml(vending.name)}"
+                    onkeydown="if(event.key==='Enter') saveEditVending('${vending.id}'); if(event.key==='Escape') cancelEditVending();"
+                  />
+                  <button class="btn btn-primary mini-btn" type="button" onclick="saveEditVending('${vending.id}')">Guardar</button>
+                  <button class="btn mini-btn" type="button" onclick="cancelEditVending()">Cancelar</button>
+                </div>
+                <div class="product-edit-actions">
+                  <span class="inv-price">Límite: ${productCount}/${MAX_PRODUCTS_PER_VENDING} productos</span>
                   <button
-                    class="icon-btn"
+                    class="btn btn-danger-soft mini-btn"
                     type="button"
-                    title="Cambiar nombre de la vending"
-                    aria-label="Cambiar nombre de ${escapeHtml(vending.name)}"
-                    onclick="startEditVending('${vending.id}')"
+                    onclick="openDeleteVendingModal('${vending.id}')"
                   >
-                    ${pencilSvg}
+                    Eliminar vending machine
                   </button>
                 </div>
               </div>
-            `;
+            `
+                : ""
+            }
+          `;
 
           const categoriesHtml = vending.categories
             .map((category) => {
@@ -1488,7 +1679,8 @@
                       <button
                         class="btn mini-btn"
                         type="button"
-                        title="Añadir producto a ${escapeHtml(category.name)}"
+                        title="${atProductLimit ? `Límite de ${MAX_PRODUCTS_PER_VENDING} productos alcanzado` : `Añadir producto a ${escapeHtml(category.name)}`}"
+                        ${atProductLimit ? "disabled" : ""}
                         onclick="addProductToCategory('${vending.id}', '${category.id}')"
                       >
                         + Producto
@@ -1543,11 +1735,23 @@
       });
     });
 
+    document.getElementById("addVendingMachineBtn").addEventListener("click", addVendingMachine);
+    document.getElementById("cancelDeleteVendingBtn").addEventListener("click", closeDeleteVendingModal);
+    document.getElementById("confirmDeleteVendingBtn").addEventListener("click", confirmDeleteVendingMachine);
+
+    document.getElementById("deleteVendingModal").addEventListener("click", (e) => {
+      if (e.target.id === "deleteVendingModal") {
+        closeDeleteVendingModal();
+      }
+    });
+
     document.getElementById("resetDataBtn").addEventListener("click", () => {
       state = cloneInitialState();
       editingVendingId = null;
       editingCategoryKey = null;
       editingProductKey = null;
+      pendingDeleteVendingId = null;
+      closeDeleteVendingModal();
       saveState();
       renderAll();
     });
