@@ -22,8 +22,34 @@
       --warn-border: #ef4444;
       --warn-text: #b91c1c;
       --border: #e2e8f0;
+      --input-bg: #ffffff;
+      --input-border: #cbd5e1;
+      --grid-line: #e2e8f0;
+      --chart-label: #0f172a;
       --radius: 18px;
       --shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.08);
+    }
+
+    body.dark-mode {
+      --bg-page: #0b1120;
+      --bg-card: #111827;
+      --bg-subtle: #1e293b;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #0ea5e9;
+      --accent-dark: #38bdf8;
+      --accent-soft: rgba(14, 165, 233, 0.18);
+      --success: #4ade80;
+      --success-soft: rgba(34, 197, 94, 0.16);
+      --warn-bg: rgba(239, 68, 68, 0.14);
+      --warn-border: #f87171;
+      --warn-text: #fca5a5;
+      --border: #283548;
+      --input-bg: #0f172a;
+      --input-border: #334155;
+      --grid-line: #283548;
+      --chart-label: #e2e8f0;
+      --shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.55);
     }
 
     * {
@@ -43,6 +69,7 @@
       line-height: 1.45;
       padding: clamp(10px, 2.5vw, 22px);
       overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
 
     .container {
@@ -104,7 +131,8 @@
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .btn {
@@ -118,12 +146,15 @@
       font-weight: 600;
       cursor: pointer;
       touch-action: manipulation;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       transition: all 0.15s ease;
     }
 
     .btn:hover:not(:disabled) {
       background: var(--bg-subtle);
-      border-color: #cbd5e1;
+      border-color: var(--input-border);
     }
 
     .btn:disabled {
@@ -152,25 +183,29 @@
     }
 
     .btn-danger-soft {
-      background: #fef2f2;
-      border-color: #fecaca;
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
       color: var(--warn-text);
     }
 
     .btn-danger-soft:hover:not(:disabled) {
-      background: #fee2e2;
+      filter: brightness(0.96);
     }
 
     .icon-btn {
       border: 1px solid var(--border);
       background: var(--bg-card);
       color: var(--text-main);
-      width: 28px;
+      min-width: 28px;
       height: 28px;
+      padding: 0 7px;
       border-radius: 8px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
       cursor: pointer;
       touch-action: manipulation;
       flex-shrink: 0;
@@ -179,7 +214,7 @@
 
     .icon-btn:hover:not(:disabled) {
       background: var(--accent-soft);
-      border-color: #7dd3fc;
+      border-color: var(--accent);
       color: var(--accent-dark);
     }
 
@@ -200,6 +235,10 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 14px;
+    }
+
+    body.dark-mode .daily-sales-banner {
+      background: linear-gradient(120deg, #082f49 0%, #0369a1 100%);
     }
 
     .daily-label {
@@ -438,8 +477,8 @@
     }
 
     .vending-edit-panel {
-      background: #ffffff;
-      border: 1px solid #bfdbfe;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
       border-radius: 11px;
       padding: 9px 10px;
       display: flex;
@@ -459,16 +498,16 @@
       flex: 1 1 140px;
       min-height: 30px;
       padding: 4px 8px;
-      border: 1px solid #93c5fd;
+      border: 1px solid var(--input-border);
       border-radius: 8px;
       font-size: 0.82rem;
       color: var(--text-main);
-      background: #ffffff;
+      background: var(--input-bg);
     }
 
     .sub-alert-banner {
       background: var(--warn-bg);
-      border: 1px solid #fecaca;
+      border: 1px solid var(--warn-border);
       border-left: 4px solid var(--warn-border);
       color: var(--warn-text);
       padding: 8px 10px;
@@ -482,7 +521,7 @@
 
     .sub-ok-banner {
       background: var(--success-soft);
-      border: 1px solid #bbf7d0;
+      border: 1px solid var(--success);
       color: var(--success);
       padding: 7px 10px;
       border-radius: 10px;
@@ -521,6 +560,7 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      flex-wrap: wrap;
     }
 
     .inventory-list {
@@ -540,8 +580,8 @@
     }
 
     .inv-item.low-stock {
-      border-color: #fca5a5;
-      background: #fff5f5;
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
     }
 
     .inv-top {
@@ -578,7 +618,7 @@
     }
 
     .low-stock .stock-badge {
-      background: #fee2e2;
+      background: rgba(239, 68, 68, 0.22);
       color: var(--warn-text);
     }
 
@@ -625,11 +665,11 @@
       width: 100%;
       min-height: 30px;
       padding: 4px 7px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--input-border);
       border-radius: 7px;
       font-size: 0.78rem;
       color: var(--text-main);
-      background: #ffffff;
+      background: var(--input-bg);
     }
 
     .product-edit-actions {
@@ -658,7 +698,7 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.55);
+      background: rgba(15, 23, 42, 0.6);
       backdrop-filter: blur(2px);
       display: none;
       align-items: center;
@@ -675,10 +715,10 @@
       width: 100%;
       max-width: 430px;
       background: var(--bg-card);
-      border: 1px solid #fecaca;
+      border: 1px solid var(--warn-border);
       border-radius: 16px;
       padding: 20px;
-      box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.35);
+      box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.5);
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -736,6 +776,10 @@
       </div>
 
       <div class="header-actions">
+        <button class="btn" id="themeToggleBtn" type="button" aria-pressed="false">
+          <span id="themeIcon">🌙</span>
+          <span id="themeLabel">Modo nocturno</span>
+        </button>
         <button class="btn" id="resetDataBtn" type="button">Restablecer datos demo</button>
       </div>
     </header>
@@ -852,7 +896,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "lavanderia_cleo_state_v8";
+    const STORAGE_KEY = "lavanderia_cleo_state_v9";
+    const THEME_KEY = "lavanderia_cleo_theme_v1";
     const MAX_SUBSECTIONS = 4;
     const MAX_PRODUCTS_PER_VENDING = 60;
 
@@ -957,6 +1002,47 @@
       return JSON.parse(JSON.stringify(INITIAL_STATE));
     }
 
+    function loadTheme() {
+      try {
+        return localStorage.getItem(THEME_KEY) === "dark";
+      } catch {
+        return false;
+      }
+    }
+
+    function saveTheme(isDark) {
+      try {
+        localStorage.setItem(THEME_KEY, isDark ? "dark" : "light");
+      } catch {
+        // Ignorar si localStorage no está disponible
+      }
+    }
+
+    let isDarkMode = loadTheme();
+
+    function applyThemeUI() {
+      document.body.classList.toggle("dark-mode", isDarkMode);
+      const btn = document.getElementById("themeToggleBtn");
+      const icon = document.getElementById("themeIcon");
+      const label = document.getElementById("themeLabel");
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+
+      btn.setAttribute("aria-pressed", String(isDarkMode));
+      if (isDarkMode) {
+        icon.textContent = "☀️";
+        label.textContent = "Modo claro";
+        if (metaTheme) metaTheme.setAttribute("content", "#111827");
+      } else {
+        icon.textContent = "🌙";
+        label.textContent = "Modo nocturno";
+        if (metaTheme) metaTheme.setAttribute("content", "#0284c7");
+      }
+    }
+
+    function getCssVar(name) {
+      return getComputedStyle(document.body).getPropertyValue(name).trim();
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -1022,7 +1108,7 @@
     `;
 
     const plusSvg = `
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 5v14" />
         <path d="M5 12h14" />
       </svg>
@@ -1059,10 +1145,12 @@
       ctx.save();
       ctx.translate(x, y);
       const strokeColor = type === "Lavadora" ? "#0369a1" : type === "Secadora" ? "#0284c7" : "#047857";
-      const fillBg = type === "Lavadora" ? "#e0f2fe" : type === "Secadora" ? "#f0f9ff" : "#d1fae5";
+      const fillBg = isDarkMode
+        ? (type === "Lavadora" ? "#0c4a6e" : type === "Secadora" ? "#075985" : "#064e3b")
+        : (type === "Lavadora" ? "#e0f2fe" : type === "Secadora" ? "#f0f9ff" : "#d1fae5");
 
       ctx.fillStyle = fillBg;
-      ctx.strokeStyle = strokeColor;
+      ctx.strokeStyle = isDarkMode ? "#7dd3fc" : strokeColor;
       ctx.lineWidth = 1.3;
       drawRoundedRect(ctx, 0, 0, size, size, 3);
       ctx.fill();
@@ -1072,7 +1160,7 @@
         ctx.beginPath();
         ctx.arc(size / 2, size * 0.62, size * 0.24, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = strokeColor;
+        ctx.fillStyle = isDarkMode ? "#7dd3fc" : strokeColor;
         ctx.fillRect(size * 0.22, size * 0.16, size * 0.14, size * 0.1);
         ctx.fillRect(size * 0.45, size * 0.16, size * 0.14, size * 0.1);
       } else if (type === "Secadora") {
@@ -1108,7 +1196,7 @@
         ctx.save();
         ctx.font = `700 ${isCompact ? 11 : 12}px system-ui, -apple-system, sans-serif`;
         ctx.textBaseline = "middle";
-        ctx.fillStyle = "#0f172a";
+        ctx.fillStyle = getCssVar("--chart-label") || "#0f172a";
 
         machines.forEach((machine, index) => {
           const yCenter = yScale.getPixelForValue(index);
@@ -1130,11 +1218,15 @@
       const values = state.monthlyMachineSales.map((m) => Number(m.amount.toFixed(2)));
       const colors = state.monthlyMachineSales.map((m) => getMachineBarColor(m.type));
       const isCompact = window.innerWidth < 420;
+      const gridColor = getCssVar("--grid-line") || "#e2e8f0";
+      const tickColor = getCssVar("--text-muted") || "#64748b";
 
       if (machineChart) {
         machineChart.data.labels = labels;
         machineChart.data.datasets[0].data = values;
         machineChart.data.datasets[0].backgroundColor = colors;
+        machineChart.options.scales.x.ticks.color = tickColor;
+        machineChart.options.scales.x.grid.color = gridColor;
         machineChart.update();
         return;
       }
@@ -1177,10 +1269,11 @@
               beginAtZero: true,
               ticks: {
                 maxTicksLimit: isCompact ? 4 : 6,
+                color: tickColor,
                 font: { size: isCompact ? 10 : 11 },
                 callback: (val) => `${val} €`
               },
-              grid: { color: "#e2e8f0" }
+              grid: { color: gridColor }
             },
             y: {
               afterFit: (scale) => {
@@ -1215,6 +1308,8 @@
       const periodData = getFilteredPeriodData(activePeriod);
       const totalPeriod = periodData.values.reduce((acc, n) => acc + (Number(n) || 0), 0);
       const isCompact = window.innerWidth < 480;
+      const gridColor = getCssVar("--grid-line") || "#e2e8f0";
+      const tickColor = getCssVar("--text-muted") || "#64748b";
 
       document.getElementById("periodLabelText").textContent = periodData.title;
       document.getElementById("periodTotalValue").textContent = formatEUR(totalPeriod);
@@ -1229,6 +1324,9 @@
         timelineChart.data.labels = periodData.labels;
         timelineChart.data.datasets[0].label = `${periodData.title} (€)`;
         timelineChart.data.datasets[0].data = periodData.values;
+        timelineChart.options.scales.y.ticks.color = tickColor;
+        timelineChart.options.scales.y.grid.color = gridColor;
+        timelineChart.options.scales.x.ticks.color = tickColor;
         timelineChart.update();
         return;
       }
@@ -1267,16 +1365,18 @@
               beginAtZero: true,
               ticks: {
                 maxTicksLimit: 5,
+                color: tickColor,
                 font: { size: isCompact ? 10 : 11 },
                 callback: (val) => `${val} €`
               },
-              grid: { color: "#e2e8f0" }
+              grid: { color: gridColor }
             },
             x: {
               grid: { display: false },
               ticks: {
                 maxRotation: isCompact ? 45 : 0,
                 autoSkip: true,
+                color: tickColor,
                 font: { size: isCompact ? 10 : 11 }
               }
             }
@@ -1311,7 +1411,7 @@
         categories: [
           {
             id: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            name: "Productos",
+            name: "Categoría",
             items: [
               {
                 id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1430,7 +1530,7 @@
       const nextIndex = vending.categories.length + 1;
       const newCategory = {
         id: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name: `Sección ${nextIndex}`,
+        name: `Categoría ${nextIndex}`,
         items: initialItems
       };
 
@@ -1668,7 +1768,7 @@
                       <button
                         class="icon-btn"
                         type="button"
-                        title="Editar nombre de la subsección"
+                        title="Editar nombre de la categoría"
                         aria-label="Editar nombre de ${escapeHtml(category.name)}"
                         onclick="startEditCategory('${vending.id}', '${category.id}')"
                       >
@@ -1688,12 +1788,13 @@
                       <button
                         class="icon-btn"
                         type="button"
-                        title="${canAddSubsection ? `Añadir subsección (máx. ${MAX_SUBSECTIONS})` : `Máximo de ${MAX_SUBSECTIONS} subsecciones alcanzado`}"
-                        aria-label="Añadir subsección"
+                        title="${canAddSubsection ? `Añadir categoría (máx. ${MAX_SUBSECTIONS})` : `Máximo de ${MAX_SUBSECTIONS} categorías alcanzado`}"
+                        aria-label="Añadir categoría"
                         ${canAddSubsection ? "" : "disabled"}
                         onclick="addSubsectionToVending('${vending.id}')"
                       >
                         ${plusSvg}
+                        <span>Categoría</span>
                       </button>
                     </div>
                   </div>
@@ -1728,6 +1829,14 @@
       renderVendingInventory();
     }
 
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      isDarkMode = !isDarkMode;
+      saveTheme(isDarkMode);
+      applyThemeUI();
+      renderMachineChart();
+      renderTimelineChart();
+    });
+
     document.querySelectorAll(".period-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         activePeriod = btn.dataset.period;
@@ -1756,8 +1865,12 @@
       renderAll();
     });
 
-    window.addEventListener("DOMContentLoaded", renderAll);
+    window.addEventListener("DOMContentLoaded", () => {
+      applyThemeUI();
+      renderAll();
+    });
     if (document.readyState !== "loading") {
+      applyThemeUI();
       renderAll();
     }
   </script>
