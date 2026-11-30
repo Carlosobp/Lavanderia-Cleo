@@ -480,10 +480,55 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 11px;
-      padding: 9px 10px;
+      padding: 10px;
       display: flex;
       flex-direction: column;
       gap: 8px;
+    }
+
+    .sim-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .sim-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .sim-field.full-width {
+      grid-column: 1 / -1;
+    }
+
+    .sim-field label {
+      font-size: 0.71rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .sim-field input,
+    .sim-field select {
+      width: 100%;
+      min-height: 32px;
+      padding: 5px 8px;
+      border: 1px solid var(--input-border);
+      border-radius: 8px;
+      font-size: 0.8rem;
+      color: var(--text-main);
+      background: var(--input-bg);
+    }
+
+    .sim-divider {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent-dark);
+      border-top: 1px dashed var(--border);
+      padding-top: 8px;
+      margin-top: 2px;
     }
 
     .inline-edit-row {
@@ -694,7 +739,7 @@
       border-radius: 7px;
     }
 
-    /* Popup modal de advertencia permanente */
+    /* Modales */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -713,9 +758,11 @@
 
     .modal-card {
       width: 100%;
-      max-width: 430px;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
       background: var(--bg-card);
-      border: 1px solid var(--warn-border);
+      border: 1px solid var(--border);
       border-radius: 16px;
       padding: 20px;
       box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.5);
@@ -724,19 +771,27 @@
       gap: 12px;
     }
 
+    .modal-card.danger-border {
+      border-color: var(--warn-border);
+    }
+
     .modal-title {
       font-size: 1.05rem;
       font-weight: 800;
-      color: var(--warn-text);
+      color: var(--text-main);
       display: flex;
       align-items: center;
       gap: 8px;
     }
 
+    .modal-title.danger-title {
+      color: var(--warn-text);
+    }
+
     .modal-body {
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       color: var(--text-main);
-      line-height: 1.5;
+      line-height: 1.45;
     }
 
     .modal-actions {
@@ -859,8 +914,8 @@
             class="icon-btn"
             id="addVendingMachineBtn"
             type="button"
-            title="Agregar nueva vending machine"
-            aria-label="Agregar nueva vending machine"
+            title="Abrir menú para agregar nueva vending machine"
+            aria-label="Abrir menú para agregar nueva vending machine"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 5v14" />
@@ -878,10 +933,94 @@
     </p>
   </div>
 
+  <!-- MENÚ COMPLETO PARA AGREGAR NUEVA VENDING MACHINE (SIMULACIÓN) -->
+  <div class="modal-backdrop" id="addVendingModal" role="dialog" aria-modal="true" aria-labelledby="addVendingModalTitle">
+    <div class="modal-card">
+      <div class="modal-title" id="addVendingModalTitle">
+        <span>📡</span>
+        <span>Nueva Vending Machine (Simulación)</span>
+      </div>
+      <p class="modal-body">
+        Configura los datos de la máquina y su enlace simulado. Al guardar, los parámetros de conexión permanecerán ocultos en la vista principal a menos que entres en edición.
+      </p>
+      <form id="addVendingForm" class="sim-grid">
+        <div class="sim-field full-width">
+          <label for="newVendingName">Nombre de la vending machine</label>
+          <input id="newVendingName" type="text" required placeholder="Ej. Vending #3 (Bebidas frías)" />
+        </div>
+
+        <div class="sim-field">
+          <label for="newVendingConnType">Tipo de conexión simulada</label>
+          <select id="newVendingConnType">
+            <option value="SIM 4G / LTE-M" selected>SIM 4G / LTE-M</option>
+            <option value="SIM IoT / NB-IoT">SIM IoT / NB-IoT</option>
+            <option value="Ethernet / IP local">Ethernet / IP local</option>
+          </select>
+        </div>
+
+        <div class="sim-field">
+          <label for="newVendingSimStatus">Estado de enlace simulado</label>
+          <select id="newVendingSimStatus">
+            <option value="En línea (simulado)" selected>En línea (simulado)</option>
+            <option value="En espera de sincronización">En espera de sincronización</option>
+            <option value="Sin cobertura (simulado)">Sin cobertura (simulado)</option>
+          </select>
+        </div>
+
+        <div class="sim-field">
+          <label for="newVendingIccid">ICCID de la SIM</label>
+          <input id="newVendingIccid" type="text" placeholder="8934010000000000000" />
+        </div>
+
+        <div class="sim-field">
+          <label for="newVendingImei">ID / IMEI del módem</label>
+          <input id="newVendingImei" type="text" placeholder="MODEM-V3-001" />
+        </div>
+
+        <div class="sim-field full-width">
+          <label for="newVendingApn">APN de datos</label>
+          <input id="newVendingApn" type="text" placeholder="m2m.operador.es" />
+        </div>
+
+        <div class="sim-divider full-width">Categoría y producto inicial</div>
+
+        <div class="sim-field full-width">
+          <label for="newVendingCategory">Nombre de la categoría inicial</label>
+          <input id="newVendingCategory" type="text" value="Categoría" required />
+        </div>
+
+        <div class="sim-field">
+          <label for="newVendingProductName">Producto inicial</label>
+          <input id="newVendingProductName" type="text" value="Producto 1" required />
+        </div>
+
+        <div class="sim-field">
+          <label for="newVendingProductPrice">Precio (€)</label>
+          <input id="newVendingProductPrice" type="number" step="0.05" min="0" value="1.50" required />
+        </div>
+
+        <div class="sim-field">
+          <label for="newVendingProductStock">Stock inicial (u.)</label>
+          <input id="newVendingProductStock" type="number" step="1" min="0" value="6" required />
+        </div>
+
+        <div class="sim-field">
+          <label for="newVendingProductMin">Stock mínimo (u.)</label>
+          <input id="newVendingProductMin" type="number" step="1" min="0" value="4" required />
+        </div>
+
+        <div class="modal-actions full-width">
+          <button class="btn" id="cancelAddVendingBtn" type="button">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Guardar vending machine</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- POPUP DE ADVERTENCIA PARA ELIMINAR VENDING MACHINE -->
   <div class="modal-backdrop" id="deleteVendingModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
-    <div class="modal-card">
-      <div class="modal-title" id="deleteModalTitle">
+    <div class="modal-card danger-border">
+      <div class="modal-title danger-title" id="deleteModalTitle">
         <span>⚠️</span>
         <span>Advertencia: eliminar vending machine</span>
       </div>
@@ -896,7 +1035,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "lavanderia_cleo_state_v9";
+    const STORAGE_KEY = "lavanderia_cleo_state_v10";
     const THEME_KEY = "lavanderia_cleo_theme_v1";
     const MAX_SUBSECTIONS = 4;
     const MAX_PRODUCTS_PER_VENDING = 60;
@@ -944,6 +1083,13 @@
         {
           id: "vending-1",
           name: "Vending de detergentes",
+          simConfig: {
+            connType: "SIM 4G / LTE-M",
+            simStatus: "En línea (simulado)",
+            iccid: "",
+            imei: "",
+            apn: ""
+          },
           categories: [
             {
               id: "cat-detergentes",
@@ -974,6 +1120,13 @@
         {
           id: "vending-2",
           name: "Vending de botanas",
+          simConfig: {
+            connType: "SIM 4G / LTE-M",
+            simStatus: "En línea (simulado)",
+            iccid: "",
+            imei: "",
+            apn: ""
+          },
           categories: [
             {
               id: "cat-botanas",
@@ -1403,22 +1556,64 @@
       `;
     }
 
-    function addVendingMachine() {
+    function openAddVendingModal() {
       const nextNum = state.vendings.length + 1;
+      document.getElementById("newVendingName").value = `Vending #${nextNum}`;
+      document.getElementById("newVendingConnType").value = "SIM 4G / LTE-M";
+      document.getElementById("newVendingSimStatus").value = "En línea (simulado)";
+      document.getElementById("newVendingIccid").value = "";
+      document.getElementById("newVendingImei").value = "";
+      document.getElementById("newVendingApn").value = "";
+      document.getElementById("newVendingCategory").value = "Categoría";
+      document.getElementById("newVendingProductName").value = "Producto 1";
+      document.getElementById("newVendingProductPrice").value = "1.50";
+      document.getElementById("newVendingProductStock").value = "6";
+      document.getElementById("newVendingProductMin").value = "4";
+
+      document.getElementById("addVendingModal").classList.add("open");
+      document.getElementById("newVendingName").focus();
+    }
+
+    function closeAddVendingModal() {
+      document.getElementById("addVendingModal").classList.remove("open");
+    }
+
+    function handleAddVendingSubmit(event) {
+      event.preventDefault();
+
+      const name = document.getElementById("newVendingName").value.trim() || `Vending #${state.vendings.length + 1}`;
+      const connType = document.getElementById("newVendingConnType").value;
+      const simStatus = document.getElementById("newVendingSimStatus").value;
+      const iccid = document.getElementById("newVendingIccid").value.trim();
+      const imei = document.getElementById("newVendingImei").value.trim();
+      const apn = document.getElementById("newVendingApn").value.trim();
+      const categoryName = document.getElementById("newVendingCategory").value.trim() || "Categoría";
+      const prodName = document.getElementById("newVendingProductName").value.trim() || "Producto 1";
+      const prodPrice = Math.max(0, Number(document.getElementById("newVendingProductPrice").value) || 0);
+      const prodStock = Math.max(0, Math.floor(Number(document.getElementById("newVendingProductStock").value) || 0));
+      const prodMin = Math.max(0, Math.floor(Number(document.getElementById("newVendingProductMin").value) || 0));
+
       const newVending = {
         id: `vending-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name: `Vending #${nextNum}`,
+        name,
+        simConfig: {
+          connType,
+          simStatus,
+          iccid,
+          imei,
+          apn
+        },
         categories: [
           {
             id: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            name: "Categoría",
+            name: categoryName,
             items: [
               {
                 id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                name: "Producto 1",
-                stock: 6,
-                minStock: 4,
-                price: 1.50
+                name: prodName,
+                stock: prodStock,
+                minStock: prodMin,
+                price: Number(prodPrice.toFixed(2))
               }
             ]
           }
@@ -1426,6 +1621,7 @@
       };
 
       state.vendings.push(newVending);
+      closeAddVendingModal();
       saveState();
       renderVendingInventory();
     }
@@ -1474,10 +1670,17 @@
       const vending = state.vendings.find((v) => v.id === vendingId);
       if (input && vending) {
         const trimmed = input.value.trim();
-        if (trimmed) {
-          vending.name = trimmed;
-          saveState();
-        }
+        if (trimmed) vending.name = trimmed;
+
+        vending.simConfig = {
+          connType: document.getElementById(`vending-conn-${vendingId}`)?.value || "SIM 4G / LTE-M",
+          simStatus: document.getElementById(`vending-status-${vendingId}`)?.value || "En línea (simulado)",
+          iccid: (document.getElementById(`vending-iccid-${vendingId}`)?.value || "").trim(),
+          imei: (document.getElementById(`vending-imei-${vendingId}`)?.value || "").trim(),
+          apn: (document.getElementById(`vending-apn-${vendingId}`)?.value || "").trim()
+        };
+
+        saveState();
       }
       editingVendingId = null;
       renderVendingInventory();
@@ -1694,7 +1897,15 @@
           const atProductLimit = productCount >= MAX_PRODUCTS_PER_VENDING;
           const isEditingVending = editingVendingId === vending.id;
           const canAddSubsection = vending.categories.length < MAX_SUBSECTIONS;
+          const sim = vending.simConfig || {
+            connType: "SIM 4G / LTE-M",
+            simStatus: "En línea (simulado)",
+            iccid: "",
+            imei: "",
+            apn: ""
+          };
 
+          // Los datos de conexión/simulación solo se muestran al entrar en modo de edición
           const headerHtml = `
             <div class="subsection-header">
               <h3 class="subsection-title">${escapeHtml(vending.name)}</h3>
@@ -1715,19 +1926,46 @@
               isEditingVending
                 ? `
               <div class="vending-edit-panel">
-                <div class="inline-edit-row">
-                  <input
-                    id="vending-name-input-${vending.id}"
-                    class="inline-input"
-                    type="text"
-                    value="${escapeHtml(vending.name)}"
-                    onkeydown="if(event.key==='Enter') saveEditVending('${vending.id}'); if(event.key==='Escape') cancelEditVending();"
-                  />
-                  <button class="btn btn-primary mini-btn" type="button" onclick="saveEditVending('${vending.id}')">Guardar</button>
-                  <button class="btn mini-btn" type="button" onclick="cancelEditVending()">Cancelar</button>
+                <div class="sim-grid">
+                  <div class="sim-field full-width">
+                    <label for="vending-name-input-${vending.id}">Nombre de la vending machine</label>
+                    <input
+                      id="vending-name-input-${vending.id}"
+                      type="text"
+                      value="${escapeHtml(vending.name)}"
+                      onkeydown="if(event.key==='Enter') saveEditVending('${vending.id}'); if(event.key==='Escape') cancelEditVending();"
+                    />
+                  </div>
+                  <div class="sim-field">
+                    <label for="vending-conn-${vending.id}">Conexión simulada</label>
+                    <select id="vending-conn-${vending.id}">
+                      <option value="SIM 4G / LTE-M" ${sim.connType === "SIM 4G / LTE-M" ? "selected" : ""}>SIM 4G / LTE-M</option>
+                      <option value="SIM IoT / NB-IoT" ${sim.connType === "SIM IoT / NB-IoT" ? "selected" : ""}>SIM IoT / NB-IoT</option>
+                      <option value="Ethernet / IP local" ${sim.connType === "Ethernet / IP local" ? "selected" : ""}>Ethernet / IP local</option>
+                    </select>
+                  </div>
+                  <div class="sim-field">
+                    <label for="vending-status-${vending.id}">Estado simulado</label>
+                    <select id="vending-status-${vending.id}">
+                      <option value="En línea (simulado)" ${sim.simStatus === "En línea (simulado)" ? "selected" : ""}>En línea (simulado)</option>
+                      <option value="En espera de sincronización" ${sim.simStatus === "En espera de sincronización" ? "selected" : ""}>En espera de sincronización</option>
+                      <option value="Sin cobertura (simulado)" ${sim.simStatus === "Sin cobertura (simulado)" ? "selected" : ""}>Sin cobertura (simulado)</option>
+                    </select>
+                  </div>
+                  <div class="sim-field">
+                    <label for="vending-iccid-${vending.id}">ICCID SIM</label>
+                    <input id="vending-iccid-${vending.id}" type="text" value="${escapeHtml(sim.iccid)}" placeholder="ICCID" />
+                  </div>
+                  <div class="sim-field">
+                    <label for="vending-imei-${vending.id}">ID / IMEI módem</label>
+                    <input id="vending-imei-${vending.id}" type="text" value="${escapeHtml(sim.imei)}" placeholder="IMEI / ID" />
+                  </div>
+                  <div class="sim-field full-width">
+                    <label for="vending-apn-${vending.id}">APN</label>
+                    <input id="vending-apn-${vending.id}" type="text" value="${escapeHtml(sim.apn)}" placeholder="APN" />
+                  </div>
                 </div>
                 <div class="product-edit-actions">
-                  <span class="inv-price">Límite: ${productCount}/${MAX_PRODUCTS_PER_VENDING} productos</span>
                   <button
                     class="btn btn-danger-soft mini-btn"
                     type="button"
@@ -1735,6 +1973,10 @@
                   >
                     Eliminar vending machine
                   </button>
+                  <div class="edit-save-group">
+                    <button class="btn mini-btn" type="button" onclick="cancelEditVending()">Cancelar</button>
+                    <button class="btn btn-primary mini-btn" type="button" onclick="saveEditVending('${vending.id}')">Guardar</button>
+                  </div>
                 </div>
               </div>
             `
@@ -1844,7 +2086,16 @@
       });
     });
 
-    document.getElementById("addVendingMachineBtn").addEventListener("click", addVendingMachine);
+    document.getElementById("addVendingMachineBtn").addEventListener("click", openAddVendingModal);
+    document.getElementById("cancelAddVendingBtn").addEventListener("click", closeAddVendingModal);
+    document.getElementById("addVendingForm").addEventListener("submit", handleAddVendingSubmit);
+
+    document.getElementById("addVendingModal").addEventListener("click", (e) => {
+      if (e.target.id === "addVendingModal") {
+        closeAddVendingModal();
+      }
+    });
+
     document.getElementById("cancelDeleteVendingBtn").addEventListener("click", closeDeleteVendingModal);
     document.getElementById("confirmDeleteVendingBtn").addEventListener("click", confirmDeleteVendingMachine);
 
@@ -1860,6 +2111,7 @@
       editingCategoryKey = null;
       editingProductKey = null;
       pendingDeleteVendingId = null;
+      closeAddVendingModal();
       closeDeleteVendingModal();
       saveState();
       renderAll();
