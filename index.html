@@ -26,6 +26,9 @@
       --input-border: #cbd5e1;
       --grid-line: #e2e8f0;
       --chart-label: #0f172a;
+      --wifi-online: #0284c7;
+      --wifi-offline: #64748b;
+      --wifi-error: #dc2626;
       --radius: 18px;
       --shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.08);
     }
@@ -49,6 +52,9 @@
       --input-border: #334155;
       --grid-line: #283548;
       --chart-label: #e2e8f0;
+      --wifi-online: #38bdf8;
+      --wifi-offline: #94a3b8;
+      --wifi-error: #f87171;
       --shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.55);
     }
 
@@ -462,12 +468,65 @@
       flex-wrap: wrap;
     }
 
+    .subsection-title-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
     .subsection-title {
       font-size: 0.86rem;
       font-weight: 800;
       color: var(--accent-dark);
       text-transform: uppercase;
       letter-spacing: 0.03em;
+    }
+
+    /* Icono Wi-Fi con tooltip personalizado al pasar el cursor */
+    .wifi-status-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: help;
+    }
+
+    .wifi-icon.status-online {
+      color: var(--wifi-online);
+    }
+
+    .wifi-icon.status-offline {
+      color: var(--wifi-offline);
+    }
+
+    .wifi-icon.status-error {
+      color: var(--wifi-error);
+    }
+
+    .wifi-tooltip {
+      position: fixed;
+      z-index: 1200;
+      max-width: 240px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      font-size: 0.74rem;
+      font-weight: 500;
+      line-height: 1.35;
+      box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+
+    .wifi-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
     }
 
     .subsection-right {
@@ -933,15 +992,18 @@
     </p>
   </div>
 
-  <!-- MENÚ COMPLETO PARA AGREGAR NUEVA VENDING MACHINE (SIMULACIÓN) -->
+  <!-- TOOLTIP FLOTANTE PARA ICONO WI-FI -->
+  <div class="wifi-tooltip" id="wifiTooltip" role="tooltip"></div>
+
+  <!-- MENÚ COMPLETO PARA AGREGAR NUEVA VENDING MACHINE -->
   <div class="modal-backdrop" id="addVendingModal" role="dialog" aria-modal="true" aria-labelledby="addVendingModalTitle">
     <div class="modal-card">
       <div class="modal-title" id="addVendingModalTitle">
         <span>📡</span>
-        <span>Nueva Vending Machine (Simulación)</span>
+        <span>Nueva Vending Machine</span>
       </div>
       <p class="modal-body">
-        Configura los datos de la máquina y su enlace simulado. Al guardar, los parámetros de conexión permanecerán ocultos en la vista principal a menos que entres en edición.
+        Configura los datos de la máquina y su enlace. Al guardar, los parámetros de conexión permanecerán ocultos en la vista principal a menos que entres en edición.
       </p>
       <form id="addVendingForm" class="sim-grid">
         <div class="sim-field full-width">
@@ -950,7 +1012,7 @@
         </div>
 
         <div class="sim-field">
-          <label for="newVendingConnType">Tipo de conexión simulada</label>
+          <label for="newVendingConnType">Tipo de conexión</label>
           <select id="newVendingConnType">
             <option value="SIM 4G / LTE-M" selected>SIM 4G / LTE-M</option>
             <option value="SIM IoT / NB-IoT">SIM IoT / NB-IoT</option>
@@ -959,27 +1021,27 @@
         </div>
 
         <div class="sim-field">
-          <label for="newVendingSimStatus">Estado de enlace simulado</label>
+          <label for="newVendingSimStatus">Estado de conexión</label>
           <select id="newVendingSimStatus">
-            <option value="En línea (simulado)" selected>En línea (simulado)</option>
-            <option value="En espera de sincronización">En espera de sincronización</option>
-            <option value="Sin cobertura (simulado)">Sin cobertura (simulado)</option>
+            <option value="En línea" selected>En línea</option>
+            <option value="Fuera de línea">Fuera de línea</option>
+            <option value="Error de conexión">Error de conexión</option>
           </select>
         </div>
 
         <div class="sim-field">
           <label for="newVendingIccid">ICCID de la SIM</label>
-          <input id="newVendingIccid" type="text" placeholder="8934010000000000000" />
+          <input id="newVendingIccid" type="text" placeholder="8934070192837465013" />
         </div>
 
         <div class="sim-field">
           <label for="newVendingImei">ID / IMEI del módem</label>
-          <input id="newVendingImei" type="text" placeholder="MODEM-V3-001" />
+          <input id="newVendingImei" type="text" placeholder="358912094411203" />
         </div>
 
         <div class="sim-field full-width">
           <label for="newVendingApn">APN de datos</label>
-          <input id="newVendingApn" type="text" placeholder="m2m.operador.es" />
+          <input id="newVendingApn" type="text" placeholder="cleo-m2m.iot.es" />
         </div>
 
         <div class="sim-divider full-width">Categoría y producto inicial</div>
@@ -1035,7 +1097,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "lavanderia_cleo_state_v10";
+    const STORAGE_KEY = "lavanderia_cleo_state_v11";
     const THEME_KEY = "lavanderia_cleo_theme_v1";
     const MAX_SUBSECTIONS = 4;
     const MAX_PRODUCTS_PER_VENDING = 60;
@@ -1085,10 +1147,10 @@
           name: "Vending de detergentes",
           simConfig: {
             connType: "SIM 4G / LTE-M",
-            simStatus: "En línea (simulado)",
-            iccid: "",
-            imei: "",
-            apn: ""
+            simStatus: "En línea",
+            iccid: "8934070192837465011",
+            imei: "358912094411001",
+            apn: "cleo-m2m.iot.es"
           },
           categories: [
             {
@@ -1122,10 +1184,10 @@
           name: "Vending de botanas",
           simConfig: {
             connType: "SIM 4G / LTE-M",
-            simStatus: "En línea (simulado)",
-            iccid: "",
-            imei: "",
-            apn: ""
+            simStatus: "Fuera de línea",
+            iccid: "8934070192837465022",
+            imei: "358912094411002",
+            apn: "cleo-m2m.iot.es"
           },
           categories: [
             {
@@ -1150,6 +1212,39 @@
         }
       ]
     };
+
+    function normalizeStatus(rawStatus) {
+      if (rawStatus === "Error de conexión" || rawStatus === "Sin cobertura (simulado)") {
+        return "Error de conexión";
+      }
+      if (rawStatus === "Fuera de línea" || rawStatus === "En espera de sincronización") {
+        return "Fuera de línea";
+      }
+      return "En línea";
+    }
+
+    function getWifiStatusMeta(rawStatus) {
+      const status = normalizeStatus(rawStatus);
+      if (status === "Error de conexión") {
+        return {
+          status,
+          cssClass: "status-error",
+          tooltip: "Error de conexión: fallo al establecer o mantener el enlace de red."
+        };
+      }
+      if (status === "Fuera de línea") {
+        return {
+          status,
+          cssClass: "status-offline",
+          tooltip: "Fuera de línea: la máquina no está configurada o está apagada."
+        };
+      }
+      return {
+        status,
+        cssClass: "status-online",
+        tooltip: "En línea: la conexión es correcta y el enlace está activo."
+      };
+    }
 
     function cloneInitialState() {
       return JSON.parse(JSON.stringify(INITIAL_STATE));
@@ -1266,6 +1361,63 @@
         <path d="M5 12h14" />
       </svg>
     `;
+
+    const wifiSvg = `
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+        <path d="M1.42 9a16 16 0 0 1 21.16 0" />
+        <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+        <circle cx="12" cy="20" r="1.2" fill="currentColor" stroke="none" />
+      </svg>
+    `;
+
+    /* Control de tooltip flotante al pasar el cursor sobre el icono Wi-Fi */
+    const wifiTooltipEl = document.getElementById("wifiTooltip");
+
+    function positionWifiTooltip(targetEl) {
+      const rect = targetEl.getBoundingClientRect();
+      const tipRect = wifiTooltipEl.getBoundingClientRect();
+      const margin = 8;
+
+      let left = rect.left + rect.width / 2 - tipRect.width / 2;
+      left = Math.max(margin, Math.min(left, window.innerWidth - tipRect.width - margin));
+
+      let top = rect.top - tipRect.height - 8;
+      if (top < margin) {
+        top = rect.bottom + 8;
+      }
+
+      wifiTooltipEl.style.left = `${left}px`;
+      wifiTooltipEl.style.top = `${top}px`;
+    }
+
+    function showWifiTooltip(el) {
+      const text = el.getAttribute("data-tooltip") || "";
+      if (!text) return;
+      wifiTooltipEl.textContent = text;
+      wifiTooltipEl.classList.add("visible");
+      positionWifiTooltip(el);
+    }
+
+    function hideWifiTooltip() {
+      wifiTooltipEl.classList.remove("visible");
+    }
+
+    document.addEventListener("mouseover", (e) => {
+      const trigger = e.target.closest(".wifi-status-wrap");
+      if (trigger) {
+        showWifiTooltip(trigger);
+      }
+    });
+
+    document.addEventListener("mouseout", (e) => {
+      const trigger = e.target.closest(".wifi-status-wrap");
+      if (trigger && !trigger.contains(e.relatedTarget)) {
+        hideWifiTooltip();
+      }
+    });
+
+    window.addEventListener("scroll", hideWifiTooltip, true);
 
     function renderDailySales() {
       const laundry = Number(state.dailySales.laundry) || 0;
@@ -1558,12 +1710,13 @@
 
     function openAddVendingModal() {
       const nextNum = state.vendings.length + 1;
+      const suffix = String(nextNum).padStart(3, "0");
       document.getElementById("newVendingName").value = `Vending #${nextNum}`;
       document.getElementById("newVendingConnType").value = "SIM 4G / LTE-M";
-      document.getElementById("newVendingSimStatus").value = "En línea (simulado)";
-      document.getElementById("newVendingIccid").value = "";
-      document.getElementById("newVendingImei").value = "";
-      document.getElementById("newVendingApn").value = "";
+      document.getElementById("newVendingSimStatus").value = "En línea";
+      document.getElementById("newVendingIccid").value = `8934070192837465${suffix}`;
+      document.getElementById("newVendingImei").value = `358912094411${suffix}`;
+      document.getElementById("newVendingApn").value = "cleo-m2m.iot.es";
       document.getElementById("newVendingCategory").value = "Categoría";
       document.getElementById("newVendingProductName").value = "Producto 1";
       document.getElementById("newVendingProductPrice").value = "1.50";
@@ -1583,7 +1736,7 @@
 
       const name = document.getElementById("newVendingName").value.trim() || `Vending #${state.vendings.length + 1}`;
       const connType = document.getElementById("newVendingConnType").value;
-      const simStatus = document.getElementById("newVendingSimStatus").value;
+      const simStatus = normalizeStatus(document.getElementById("newVendingSimStatus").value);
       const iccid = document.getElementById("newVendingIccid").value.trim();
       const imei = document.getElementById("newVendingImei").value.trim();
       const apn = document.getElementById("newVendingApn").value.trim();
@@ -1674,7 +1827,7 @@
 
         vending.simConfig = {
           connType: document.getElementById(`vending-conn-${vendingId}`)?.value || "SIM 4G / LTE-M",
-          simStatus: document.getElementById(`vending-status-${vendingId}`)?.value || "En línea (simulado)",
+          simStatus: normalizeStatus(document.getElementById(`vending-status-${vendingId}`)?.value),
           iccid: (document.getElementById(`vending-iccid-${vendingId}`)?.value || "").trim(),
           imei: (document.getElementById(`vending-imei-${vendingId}`)?.value || "").trim(),
           apn: (document.getElementById(`vending-apn-${vendingId}`)?.value || "").trim()
@@ -1899,16 +2052,27 @@
           const canAddSubsection = vending.categories.length < MAX_SUBSECTIONS;
           const sim = vending.simConfig || {
             connType: "SIM 4G / LTE-M",
-            simStatus: "En línea (simulado)",
-            iccid: "",
-            imei: "",
-            apn: ""
+            simStatus: "En línea",
+            iccid: "8934070192837465099",
+            imei: "358912094411099",
+            apn: "cleo-m2m.iot.es"
           };
+          const wifiMeta = getWifiStatusMeta(sim.simStatus);
 
-          // Los datos de conexión/simulación solo se muestran al entrar en modo de edición
+          // Los datos de conexión solo se muestran al entrar en modo de edición
           const headerHtml = `
             <div class="subsection-header">
-              <h3 class="subsection-title">${escapeHtml(vending.name)}</h3>
+              <div class="subsection-title-group">
+                <span
+                  class="wifi-status-wrap"
+                  tabindex="0"
+                  aria-label="${escapeHtml(wifiMeta.tooltip)}"
+                  data-tooltip="${escapeHtml(wifiMeta.tooltip)}"
+                >
+                  <span class="wifi-icon ${wifiMeta.cssClass}">${wifiSvg}</span>
+                </span>
+                <h3 class="subsection-title">${escapeHtml(vending.name)}</h3>
+              </div>
               <div class="subsection-right">
                 <span class="inv-price">${productCount} / ${MAX_PRODUCTS_PER_VENDING} productos</span>
                 <button
@@ -1937,7 +2101,7 @@
                     />
                   </div>
                   <div class="sim-field">
-                    <label for="vending-conn-${vending.id}">Conexión simulada</label>
+                    <label for="vending-conn-${vending.id}">Tipo de conexión</label>
                     <select id="vending-conn-${vending.id}">
                       <option value="SIM 4G / LTE-M" ${sim.connType === "SIM 4G / LTE-M" ? "selected" : ""}>SIM 4G / LTE-M</option>
                       <option value="SIM IoT / NB-IoT" ${sim.connType === "SIM IoT / NB-IoT" ? "selected" : ""}>SIM IoT / NB-IoT</option>
@@ -1945,24 +2109,24 @@
                     </select>
                   </div>
                   <div class="sim-field">
-                    <label for="vending-status-${vending.id}">Estado simulado</label>
+                    <label for="vending-status-${vending.id}">Estado de conexión</label>
                     <select id="vending-status-${vending.id}">
-                      <option value="En línea (simulado)" ${sim.simStatus === "En línea (simulado)" ? "selected" : ""}>En línea (simulado)</option>
-                      <option value="En espera de sincronización" ${sim.simStatus === "En espera de sincronización" ? "selected" : ""}>En espera de sincronización</option>
-                      <option value="Sin cobertura (simulado)" ${sim.simStatus === "Sin cobertura (simulado)" ? "selected" : ""}>Sin cobertura (simulado)</option>
+                      <option value="En línea" ${wifiMeta.status === "En línea" ? "selected" : ""}>En línea</option>
+                      <option value="Fuera de línea" ${wifiMeta.status === "Fuera de línea" ? "selected" : ""}>Fuera de línea</option>
+                      <option value="Error de conexión" ${wifiMeta.status === "Error de conexión" ? "selected" : ""}>Error de conexión</option>
                     </select>
                   </div>
                   <div class="sim-field">
                     <label for="vending-iccid-${vending.id}">ICCID SIM</label>
-                    <input id="vending-iccid-${vending.id}" type="text" value="${escapeHtml(sim.iccid)}" placeholder="ICCID" />
+                    <input id="vending-iccid-${vending.id}" type="text" value="${escapeHtml(sim.iccid)}" placeholder="8934070192837465000" />
                   </div>
                   <div class="sim-field">
                     <label for="vending-imei-${vending.id}">ID / IMEI módem</label>
-                    <input id="vending-imei-${vending.id}" type="text" value="${escapeHtml(sim.imei)}" placeholder="IMEI / ID" />
+                    <input id="vending-imei-${vending.id}" type="text" value="${escapeHtml(sim.imei)}" placeholder="358912094411000" />
                   </div>
                   <div class="sim-field full-width">
                     <label for="vending-apn-${vending.id}">APN</label>
-                    <input id="vending-apn-${vending.id}" type="text" value="${escapeHtml(sim.apn)}" placeholder="APN" />
+                    <input id="vending-apn-${vending.id}" type="text" value="${escapeHtml(sim.apn)}" placeholder="cleo-m2m.iot.es" />
                   </div>
                 </div>
                 <div class="product-edit-actions">
@@ -2106,6 +2270,7 @@
     });
 
     document.getElementById("resetDataBtn").addEventListener("click", () => {
+      hideWifiTooltip();
       state = cloneInitialState();
       editingVendingId = null;
       editingCategoryKey = null;
