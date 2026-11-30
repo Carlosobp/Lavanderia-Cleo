@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0284c7" />
   <title>Lavandería Cleo — Panel de Control</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
@@ -31,20 +32,26 @@
       padding: 0;
     }
 
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background-color: var(--bg-page);
       color: var(--text-main);
       line-height: 1.45;
-      padding: 20px;
+      padding: clamp(10px, 2.5vw, 22px);
+      overflow-x: hidden;
     }
 
     .container {
+      width: 100%;
       max-width: 1440px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
 
     /* 1. Título superior */
@@ -52,7 +59,7 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 18px 24px;
+      padding: 16px 20px;
       box-shadow: var(--shadow);
       display: flex;
       align-items: center;
@@ -64,12 +71,14 @@
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
+      min-width: 0;
+      flex: 1 1 240px;
     }
 
     .brand-logo {
-      width: 48px;
-      height: 48px;
+      width: 46px;
+      height: 46px;
       border-radius: 14px;
       background: linear-gradient(135deg, #0284c7, #38bdf8);
       display: flex;
@@ -81,14 +90,14 @@
     }
 
     .brand-title {
-      font-size: clamp(1.5rem, 2.5vw, 2.1rem);
+      font-size: clamp(1.35rem, 4.5vw, 2.05rem);
       font-weight: 800;
       letter-spacing: -0.02em;
       color: var(--text-main);
     }
 
     .brand-subtitle {
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--text-muted);
     }
 
@@ -102,17 +111,24 @@
       border: 1px solid var(--border);
       background: var(--bg-card);
       color: var(--text-main);
+      min-height: 38px;
       padding: 8px 14px;
       border-radius: 10px;
       font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
+      touch-action: manipulation;
       transition: all 0.15s ease;
     }
 
-    .btn:hover {
+    .btn:hover:not(:disabled) {
       background: var(--bg-subtle);
       border-color: #cbd5e1;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     .btn-primary {
@@ -121,14 +137,15 @@
       color: #ffffff;
     }
 
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
       background: var(--accent-dark);
     }
 
     .btn-sm {
-      padding: 5px 10px;
-      font-size: 0.78rem;
-      border-radius: 8px;
+      min-height: 36px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      border-radius: 9px;
     }
 
     /* 2. Ventas del día en € */
@@ -136,25 +153,25 @@
       background: linear-gradient(120deg, #0c4a6e 0%, #0284c7 100%);
       color: #ffffff;
       border-radius: var(--radius);
-      padding: 20px 26px;
+      padding: 18px 22px;
       box-shadow: var(--shadow);
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 14px;
     }
 
     .daily-label {
-      font-size: 0.9rem;
+      font-size: 0.86rem;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      opacity: 0.9;
+      opacity: 0.92;
       font-weight: 600;
     }
 
     .daily-amount {
-      font-size: clamp(2rem, 4vw, 2.8rem);
+      font-size: clamp(1.85rem, 6vw, 2.75rem);
       font-weight: 800;
       letter-spacing: -0.02em;
       margin-top: 2px;
@@ -162,8 +179,15 @@
 
     .daily-breakdown {
       display: flex;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
+      width: 100%;
+    }
+
+    @media (min-width: 640px) {
+      .daily-breakdown {
+        width: auto;
+      }
     }
 
     .daily-pill {
@@ -172,13 +196,13 @@
       border: 1px solid rgba(255, 255, 255, 0.25);
       border-radius: 12px;
       padding: 10px 14px;
-      min-width: 140px;
+      flex: 1 1 150px;
     }
 
     .daily-pill span {
       display: block;
       font-size: 0.76rem;
-      opacity: 0.9;
+      opacity: 0.92;
     }
 
     .daily-pill strong {
@@ -186,17 +210,18 @@
       font-weight: 700;
     }
 
-    /* 3. Tres paneles principales en fila */
+    /* 3. Tres paneles principales en fila (móvil: columna única) */
     .panels-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 18px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
       align-items: stretch;
     }
 
-    @media (max-width: 1120px) {
+    @media (min-width: 1080px) {
       .panels-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
       }
     }
 
@@ -204,12 +229,13 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 20px;
+      padding: 18px;
       box-shadow: var(--shadow);
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      min-height: 460px;
+      gap: 12px;
+      min-width: 0;
+      min-height: 410px;
     }
 
     .panel-header {
@@ -220,7 +246,7 @@
     }
 
     .panel-title {
-      font-size: 1.05rem;
+      font-size: 1.04rem;
       font-weight: 700;
       color: var(--text-main);
     }
@@ -237,6 +263,7 @@
       flex-wrap: wrap;
       font-size: 0.75rem;
       color: var(--text-muted);
+      margin-top: 6px;
     }
 
     .legend-mini span {
@@ -255,30 +282,48 @@
     .chart-box {
       position: relative;
       flex: 1 1 auto;
-      min-height: 320px;
+      min-height: 310px;
+      height: 330px;
       width: 100%;
+    }
+
+    @media (max-width: 639px) {
+      .chart-box {
+        height: 300px;
+        min-height: 290px;
+      }
     }
 
     /* Selector de periodo en panel central */
     .period-switcher {
-      display: inline-flex;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       background: var(--bg-subtle);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 11px;
       padding: 3px;
-      gap: 2px;
-      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    @media (min-width: 480px) {
+      .period-switcher {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 2px;
+      }
     }
 
     .period-btn {
       border: none;
       background: transparent;
       color: var(--text-muted);
-      padding: 5px 10px;
-      border-radius: 7px;
-      font-size: 0.78rem;
+      min-height: 34px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
+      touch-action: manipulation;
       transition: all 0.15s ease;
     }
 
@@ -291,6 +336,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       background: var(--bg-subtle);
       border-radius: 12px;
       padding: 10px 14px;
@@ -300,6 +346,7 @@
     .period-summary strong {
       font-size: 1rem;
       color: var(--accent-dark);
+      white-space: nowrap;
     }
 
     /* Panel derecho: Inventario y alertas */
@@ -319,7 +366,7 @@
       font-size: 0.82rem;
       font-weight: 600;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
     }
 
@@ -338,7 +385,7 @@
       flex-direction: column;
       gap: 10px;
       overflow-y: auto;
-      max-height: 350px;
+      max-height: 380px;
       padding-right: 2px;
     }
 
@@ -360,7 +407,7 @@
     .inv-top {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
     }
 
@@ -370,7 +417,7 @@
     }
 
     .inv-machine {
-      font-size: 0.74rem;
+      font-size: 0.75rem;
       color: var(--text-muted);
     }
 
@@ -393,6 +440,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
       font-size: 0.78rem;
       color: var(--text-muted);
@@ -401,13 +449,14 @@
     .inv-btns {
       display: flex;
       gap: 6px;
+      flex-wrap: wrap;
     }
 
     .footer-note {
       text-align: center;
       font-size: 0.78rem;
       color: var(--text-muted);
-      padding-bottom: 6px;
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
     }
   </style>
 </head>
@@ -462,7 +511,7 @@
           <div>
             <h2 class="panel-title">Ventas del mes por máquina</h2>
             <p class="panel-desc">Total mensual en € (10 máquinas)</p>
-            <div class="legend-mini" style="margin-top: 6px;">
+            <div class="legend-mini">
               <span><i class="dot" style="background:#0284c7;"></i>Lavadora</span>
               <span><i class="dot" style="background:#0ea5e9;"></i>Secadora</span>
               <span><i class="dot" style="background:#10b981;"></i>Vending</span>
@@ -516,14 +565,13 @@
     </main>
 
     <p class="footer-note">
-      Datos guardados localmente en tu navegador (<code>localStorage</code>) · Listo para Cloudflare Pages / Workers
+      Datos guardados localmente en tu navegador (<code>localStorage</code>) · Compatible con web y móvil
     </p>
   </div>
 
   <script>
-    const STORAGE_KEY = "lavanderia_cleo_state_v2";
+    const STORAGE_KEY = "lavanderia_cleo_state_v3";
 
-    // 10 máquinas: 5 lavadoras, 3 secadoras, 2 máquinas expendedoras
     const INITIAL_STATE = {
       dailySales: {
         laundry: 86.50,
@@ -607,21 +655,26 @@
       ]
     };
 
+    function cloneInitialState() {
+      return JSON.parse(JSON.stringify(INITIAL_STATE));
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(INITIAL_STATE);
+        if (!raw) return cloneInitialState();
         const parsed = JSON.parse(raw);
+        const base = cloneInitialState();
         return {
-          ...structuredClone(INITIAL_STATE),
+          ...base,
           ...parsed,
           dailySales: {
-            ...structuredClone(INITIAL_STATE.dailySales),
+            ...base.dailySales,
             ...(parsed.dailySales || {})
           }
         };
       } catch {
-        return structuredClone(INITIAL_STATE);
+        return cloneInitialState();
       }
     }
 
@@ -629,7 +682,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch {
-        // Ignorar si el almacenamiento está restringido
+        // Ignorar si localStorage no está disponible en modo privado estricto
       }
     }
 
@@ -665,8 +718,18 @@
       return "#10b981";
     }
 
-    // Dibuja una pequeña imagen vectorial de lavadora, secadora o vending en el eje Y
-    function drawMachineBadgeIcon(ctx, type, x, y, size = 16) {
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    function drawMachineBadgeIcon(ctx, type, x, y, size = 15) {
       ctx.save();
       ctx.translate(x, y);
       const strokeColor = type === "Lavadora" ? "#0369a1" : type === "Secadora" ? "#0284c7" : "#047857";
@@ -674,32 +737,27 @@
 
       ctx.fillStyle = fillBg;
       ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(0, 0, size, size, 3);
+      ctx.lineWidth = 1.3;
+      drawRoundedRect(ctx, 0, 0, size, size, 3);
       ctx.fill();
       ctx.stroke();
 
       if (type === "Lavadora") {
-        // Tambor circular frontal
         ctx.beginPath();
-        ctx.arc(size / 2, size * 0.62, size * 0.25, 0, Math.PI * 2);
+        ctx.arc(size / 2, size * 0.62, size * 0.24, 0, Math.PI * 2);
         ctx.stroke();
-        // Puntitos de control arriba
         ctx.fillStyle = strokeColor;
         ctx.fillRect(size * 0.22, size * 0.16, size * 0.14, size * 0.1);
         ctx.fillRect(size * 0.45, size * 0.16, size * 0.14, size * 0.1);
       } else if (type === "Secadora") {
-        // Puerta circular + líneas de calor/aire
         ctx.beginPath();
-        ctx.arc(size / 2, size * 0.62, size * 0.24, 0, Math.PI * 2);
+        ctx.arc(size / 2, size * 0.62, size * 0.23, 0, Math.PI * 2);
         ctx.stroke();
         ctx.beginPath();
         ctx.moveTo(size * 0.25, size * 0.22);
         ctx.lineTo(size * 0.75, size * 0.22);
         ctx.stroke();
       } else {
-        // Ventana de productos + bandeja inferior de vending
         ctx.strokeRect(size * 0.24, size * 0.2, size * 0.52, size * 0.42);
         ctx.beginPath();
         ctx.moveTo(size * 0.24, size * 0.76);
@@ -717,20 +775,22 @@
         if (!yScale) return;
         const ctx = chart.ctx;
         const machines = state.monthlyMachineSales;
+        const isCompact = window.innerWidth < 420;
+        const iconSize = isCompact ? 13 : 15;
+        const axisWidth = isCompact ? 42 : 52;
 
         ctx.save();
-        ctx.font = "700 12px system-ui, -apple-system, sans-serif";
+        ctx.font = `700 ${isCompact ? 11 : 12}px system-ui, -apple-system, sans-serif`;
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#0f172a";
 
         machines.forEach((machine, index) => {
           const yCenter = yScale.getPixelForValue(index);
-          const iconSize = 16;
-          const iconX = yScale.right - 48;
+          const iconX = yScale.right - axisWidth + 2;
           const iconY = yCenter - iconSize / 2;
 
           drawMachineBadgeIcon(ctx, machine.type, iconX, iconY, iconSize);
-          ctx.fillText(machine.numText, iconX + iconSize + 6, yCenter + 0.5);
+          ctx.fillText(machine.numText, iconX + iconSize + 4, yCenter + 0.5);
         });
 
         ctx.restore();
@@ -738,10 +798,12 @@
     };
 
     function renderMachineChart() {
+      if (typeof Chart === "undefined") return;
       const ctx = document.getElementById("monthlyByMachineChart").getContext("2d");
       const labels = state.monthlyMachineSales.map((m) => m.numText);
       const values = state.monthlyMachineSales.map((m) => Number(m.amount.toFixed(2)));
       const colors = state.monthlyMachineSales.map((m) => getMachineBarColor(m.type));
+      const isCompact = window.innerWidth < 420;
 
       if (machineChart) {
         machineChart.data.labels = labels;
@@ -770,7 +832,7 @@
           responsive: true,
           maintainAspectRatio: false,
           layout: {
-            padding: { left: 6 }
+            padding: { left: 2, right: 6 }
           },
           plugins: {
             legend: { display: false },
@@ -788,13 +850,15 @@
             x: {
               beginAtZero: true,
               ticks: {
+                maxTicksLimit: isCompact ? 4 : 6,
+                font: { size: isCompact ? 10 : 11 },
                 callback: (val) => `${val} €`
               },
               grid: { color: "#e2e8f0" }
             },
             y: {
               afterFit: (scale) => {
-                scale.width = 54;
+                scale.width = isCompact ? 42 : 52;
               },
               grid: { display: false },
               ticks: {
@@ -810,7 +874,6 @@
     function getFilteredPeriodData(periodKey) {
       const base = state.periods[periodKey];
       if (periodKey === "year") {
-        // Solo mostrar desde enero hasta el mes actual (sin meses futuros como diciembre en 0)
         const maxMonthIndex = new Date().getMonth();
         return {
           title: base.title,
@@ -822,8 +885,10 @@
     }
 
     function renderTimelineChart() {
+      if (typeof Chart === "undefined") return;
       const periodData = getFilteredPeriodData(activePeriod);
       const totalPeriod = periodData.values.reduce((acc, n) => acc + (Number(n) || 0), 0);
+      const isCompact = window.innerWidth < 480;
 
       document.getElementById("periodLabelText").textContent = periodData.title;
       document.getElementById("periodTotalValue").textContent = formatEUR(totalPeriod);
@@ -855,7 +920,7 @@
               borderWidth: 2.5,
               fill: true,
               tension: 0.3,
-              pointRadius: 4,
+              pointRadius: isCompact ? 3 : 4,
               pointBackgroundColor: "#0284c7"
             }
           ]
@@ -875,12 +940,19 @@
             y: {
               beginAtZero: true,
               ticks: {
+                maxTicksLimit: 5,
+                font: { size: isCompact ? 10 : 11 },
                 callback: (val) => `${val} €`
               },
               grid: { color: "#e2e8f0" }
             },
             x: {
-              grid: { display: false }
+              grid: { display: false },
+              ticks: {
+                maxRotation: isCompact ? 45 : 0,
+                autoSkip: true,
+                font: { size: isCompact ? 10 : 11 }
+              }
             }
           }
         }
@@ -994,12 +1066,15 @@
     });
 
     document.getElementById("resetDataBtn").addEventListener("click", () => {
-      state = structuredClone(INITIAL_STATE);
+      state = cloneInitialState();
       saveState();
       renderAll();
     });
 
-    renderAll();
+    window.addEventListener("DOMContentLoaded", renderAll);
+    if (document.readyState !== "loading") {
+      renderAll();
+    }
   </script>
 </body>
 </html>
