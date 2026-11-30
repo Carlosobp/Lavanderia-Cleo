@@ -126,6 +126,58 @@
       border-color: #cbd5e1;
     }
 
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-dark);
+    }
+
+    .btn-danger {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: var(--warn-text);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #fee2e2;
+    }
+
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover:not(:disabled) {
+      background: var(--accent-soft);
+      border-color: #7dd3fc;
+      color: var(--accent-dark);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
     /* 2. Ventas del día en € */
     .daily-sales-banner {
       background: linear-gradient(120deg, #0c4a6e 0%, #0284c7 100%);
@@ -175,17 +227,21 @@
       border-radius: 12px;
       padding: 10px 14px;
       flex: 1 1 150px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .daily-pill strong {
+      font-size: 1.15rem;
+      font-weight: 800;
+      line-height: 1.25;
     }
 
     .daily-pill span {
       display: block;
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       opacity: 0.92;
-    }
-
-    .daily-pill strong {
-      font-size: 1.05rem;
-      font-weight: 700;
     }
 
     /* 3. Tres paneles principales en fila */
@@ -327,13 +383,13 @@
       white-space: nowrap;
     }
 
-    /* Panel derecho: Inventario con dos subsecciones */
+    /* Panel derecho: Inventario editable */
     .vending-sections {
       display: flex;
       flex-direction: column;
       gap: 14px;
       overflow-y: auto;
-      max-height: 540px;
+      max-height: 580px;
       padding-right: 2px;
     }
 
@@ -351,8 +407,10 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       border-bottom: 1px solid var(--border);
-      padding-bottom: 6px;
+      padding-bottom: 7px;
+      flex-wrap: wrap;
     }
 
     .subsection-title {
@@ -361,6 +419,31 @@
       color: var(--accent-dark);
       text-transform: uppercase;
       letter-spacing: 0.03em;
+    }
+
+    .subsection-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .inline-edit-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .inline-input {
+      flex: 1 1 140px;
+      min-height: 30px;
+      padding: 4px 8px;
+      border: 1px solid #93c5fd;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      color: var(--text-main);
+      background: #ffffff;
     }
 
     .sub-alert-banner {
@@ -387,11 +470,36 @@
       font-weight: 600;
     }
 
+    .category-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 2px;
+    }
+
+    .category-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .category-label-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     .category-label {
-      font-size: 0.75rem;
+      font-size: 0.78rem;
       font-weight: 700;
-      color: var(--text-muted);
-      margin-top: 2px;
+      color: var(--text-main);
+    }
+
+    .category-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
 
     .inventory-list {
@@ -407,7 +515,7 @@
       padding: 8px 10px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
     }
 
     .inv-item.low-stock {
@@ -430,6 +538,12 @@
     .inv-price {
       font-size: 0.73rem;
       color: var(--text-muted);
+    }
+
+    .inv-right-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .stock-badge {
@@ -459,6 +573,64 @@
     .inv-low-tag {
       color: var(--warn-text);
       font-weight: 700;
+    }
+
+    .product-edit-form {
+      border-top: 1px dashed var(--border);
+      padding-top: 8px;
+      margin-top: 2px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .product-edit-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .product-edit-field.full-width {
+      grid-column: 1 / -1;
+    }
+
+    .product-edit-field label {
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .product-edit-field input {
+      width: 100%;
+      min-height: 30px;
+      padding: 4px 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      color: var(--text-main);
+      background: #ffffff;
+    }
+
+    .product-edit-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .edit-save-group {
+      display: inline-flex;
+      gap: 5px;
+    }
+
+    .mini-btn {
+      min-height: 28px;
+      padding: 3px 8px;
+      font-size: 0.72rem;
+      border-radius: 7px;
     }
 
     .footer-note {
@@ -502,12 +674,12 @@
       </div>
       <div class="daily-breakdown">
         <div class="daily-pill">
-          <span>Lavadoras y secadoras</span>
           <strong id="dailyLaundryDisplay">0,00 €</strong>
+          <span>Lavadoras y secadoras</span>
         </div>
         <div class="daily-pill">
-          <span>Máquinas expendedoras</span>
           <strong id="dailyVendingDisplay">0,00 €</strong>
+          <span>Máquinas expendedoras</span>
         </div>
       </div>
     </section>
@@ -558,12 +730,12 @@
         </div>
       </section>
 
-      <!-- PANEL DERECHO: Inventario de máquinas expendedoras en dos subsecciones -->
+      <!-- PANEL DERECHO: Inventario de máquinas expendedoras editable -->
       <section class="panel" aria-label="Inventario de máquinas expendedoras">
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Inventario Vending</h2>
-            <p class="panel-desc">Dos máquinas expendedoras con alertas de reposición</p>
+            <p class="panel-desc">Edita nombres, subsecciones (máx. 4) y productos</p>
           </div>
         </div>
 
@@ -577,7 +749,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "lavanderia_cleo_state_v5";
+    const STORAGE_KEY = "lavanderia_cleo_state_v7";
+    const MAX_SUBSECTIONS = 4;
 
     const INITIAL_STATE = {
       dailySales: {
@@ -593,7 +766,7 @@
         { id: "S1", numText: "#1", fullLabel: "Secadora #1", type: "Secadora", amount: 275.00 },
         { id: "S2", numText: "#2", fullLabel: "Secadora #2", type: "Secadora", amount: 260.00 },
         { id: "S3", numText: "#3", fullLabel: "Secadora #3", type: "Secadora", amount: 248.00 },
-        { id: "V1", numText: "#1", fullLabel: "Vending #1 (Detergentes y suavizantes)", type: "Vending", amount: 194.50 },
+        { id: "V1", numText: "#1", fullLabel: "Vending #1 (Detergentes)", type: "Vending", amount: 194.50 },
         { id: "V2", numText: "#2", fullLabel: "Vending #2 (Botanas)", type: "Vending", amount: 142.80 }
       ],
       periods: {
@@ -618,35 +791,61 @@
           values: [24850, 31420, 35690, 34377.3]
         }
       },
-      vendingInventory: [
-        // Subsección superior: Vending de detergentes
-        { id: "det-ariel", section: "detergentes", group: "Detergentes", name: "Ariel", stock: 3, minStock: 4, price: 2.20 },
-        { id: "det-skip", section: "detergentes", group: "Detergentes", name: "Skip", stock: 7, minStock: 4, price: 2.10 },
-        { id: "det-colon", section: "detergentes", group: "Detergentes", name: "Colon", stock: 2, minStock: 4, price: 1.90 },
-        { id: "det-dixan", section: "detergentes", group: "Detergentes", name: "Dixan", stock: 8, minStock: 4, price: 2.10 },
-        { id: "det-wipp", section: "detergentes", group: "Detergentes", name: "Wipp Express", stock: 6, minStock: 4, price: 2.00 },
-        { id: "det-norit", section: "detergentes", group: "Detergentes", name: "Norit", stock: 9, minStock: 4, price: 2.30 },
-
-        { id: "suav-vernel", section: "detergentes", group: "Suavizantes", name: "Vernel", stock: 3, minStock: 4, price: 1.80 },
-        { id: "suav-mimosin", section: "detergentes", group: "Suavizantes", name: "Mimosín", stock: 8, minStock: 4, price: 1.80 },
-        { id: "suav-lenor", section: "detergentes", group: "Suavizantes", name: "Lenor", stock: 7, minStock: 4, price: 2.00 },
-        { id: "suav-flor", section: "detergentes", group: "Suavizantes", name: "Flor", stock: 6, minStock: 4, price: 1.70 },
-        { id: "suav-san", section: "detergentes", group: "Suavizantes", name: "San", stock: 10, minStock: 4, price: 1.60 },
-        { id: "suav-norit", section: "detergentes", group: "Suavizantes", name: "Norit", stock: 5, minStock: 4, price: 1.90 },
-
-        // Subsección inferior: Vending de botanas
-        { id: "bot-font-vella", section: "botanas", group: "Bebidas y botanas", name: "Font Vella", stock: 9, minStock: 5, price: 1.20 },
-        { id: "bot-coca-cola", section: "botanas", group: "Bebidas y botanas", name: "Coca-Cola", stock: 4, minStock: 5, price: 1.50 },
-        { id: "bot-aquarius", section: "botanas", group: "Bebidas y botanas", name: "Aquarius", stock: 8, minStock: 5, price: 1.50 },
-        { id: "bot-lays", section: "botanas", group: "Bebidas y botanas", name: "Lay's (al punto de sal)", stock: 3, minStock: 5, price: 1.40 },
-        { id: "bot-doritos", section: "botanas", group: "Bebidas y botanas", name: "Doritos (Tex-Mex)", stock: 7, minStock: 5, price: 1.50 },
-        { id: "bot-ruffles", section: "botanas", group: "Bebidas y botanas", name: "Ruffles (jamón)", stock: 6, minStock: 5, price: 1.50 },
-        { id: "bot-cheetos", section: "botanas", group: "Bebidas y botanas", name: "Cheetos (Pandilla o Pelotazos)", stock: 2, minStock: 5, price: 1.40 },
-        { id: "bot-gublins", section: "botanas", group: "Bebidas y botanas", name: "Gublins / Aspitos", stock: 8, minStock: 5, price: 1.20 },
-        { id: "bot-kitkat", section: "botanas", group: "Bebidas y botanas", name: "KitKat", stock: 10, minStock: 5, price: 1.30 },
-        { id: "bot-kinder-bueno", section: "botanas", group: "Bebidas y botanas", name: "Kinder Bueno", stock: 6, minStock: 5, price: 1.60 },
-        { id: "bot-oreo", section: "botanas", group: "Bebidas y botanas", name: "Oreo", stock: 9, minStock: 5, price: 1.25 },
-        { id: "bot-filipinos", section: "botanas", group: "Bebidas y botanas", name: "Filipinos", stock: 7, minStock: 5, price: 1.35 }
+      vendings: [
+        {
+          id: "vending-1",
+          name: "Vending de detergentes",
+          categories: [
+            {
+              id: "cat-detergentes",
+              name: "Detergentes",
+              items: [
+                { id: "det-ariel", name: "Ariel", stock: 3, minStock: 4, price: 2.20 },
+                { id: "det-skip", name: "Skip", stock: 7, minStock: 4, price: 2.10 },
+                { id: "det-colon", name: "Colon", stock: 2, minStock: 4, price: 1.90 },
+                { id: "det-dixan", name: "Dixan", stock: 8, minStock: 4, price: 2.10 },
+                { id: "det-wipp", name: "Wipp Express", stock: 6, minStock: 4, price: 2.00 },
+                { id: "det-norit", name: "Norit", stock: 9, minStock: 4, price: 2.30 }
+              ]
+            },
+            {
+              id: "cat-suavizantes",
+              name: "Suavizantes",
+              items: [
+                { id: "suav-vernel", name: "Vernel", stock: 3, minStock: 4, price: 1.80 },
+                { id: "suav-mimosin", name: "Mimosín", stock: 8, minStock: 4, price: 1.80 },
+                { id: "suav-lenor", name: "Lenor", stock: 7, minStock: 4, price: 2.00 },
+                { id: "suav-flor", name: "Flor", stock: 6, minStock: 4, price: 1.70 },
+                { id: "suav-san", name: "San", stock: 10, minStock: 4, price: 1.60 },
+                { id: "suav-norit", name: "Norit", stock: 5, minStock: 4, price: 1.90 }
+              ]
+            }
+          ]
+        },
+        {
+          id: "vending-2",
+          name: "Vending de botanas",
+          categories: [
+            {
+              id: "cat-botanas",
+              name: "Bebidas y botanas",
+              items: [
+                { id: "bot-font-vella", name: "Font Vella", stock: 9, minStock: 5, price: 1.20 },
+                { id: "bot-coca-cola", name: "Coca-Cola", stock: 4, minStock: 5, price: 1.50 },
+                { id: "bot-aquarius", name: "Aquarius", stock: 8, minStock: 5, price: 1.50 },
+                { id: "bot-lays", name: "Lay's (al punto de sal)", stock: 3, minStock: 5, price: 1.40 },
+                { id: "bot-doritos", name: "Doritos (Tex-Mex)", stock: 7, minStock: 5, price: 1.50 },
+                { id: "bot-ruffles", name: "Ruffles (jamón)", stock: 6, minStock: 5, price: 1.50 },
+                { id: "bot-cheetos", name: "Cheetos (Pandilla o Pelotazos)", stock: 2, minStock: 5, price: 1.40 },
+                { id: "bot-gublins", name: "Gublins / Aspitos", stock: 8, minStock: 5, price: 1.20 },
+                { id: "bot-kitkat", name: "KitKat", stock: 10, minStock: 5, price: 1.30 },
+                { id: "bot-kinder-bueno", name: "Kinder Bueno", stock: 6, minStock: 5, price: 1.60 },
+                { id: "bot-oreo", name: "Oreo", stock: 9, minStock: 5, price: 1.25 },
+                { id: "bot-filipinos", name: "Filipinos", stock: 7, minStock: 5, price: 1.35 }
+              ]
+            }
+          ]
+        }
       ]
     };
 
@@ -686,6 +885,11 @@
     let machineChart = null;
     let timelineChart = null;
 
+    // Estado transitorio de edición en UI
+    let editingVendingId = null;
+    let editingCategoryKey = null; // `${vendingId}::${categoryId}`
+    let editingProductKey = null; // `${vendingId}::${categoryId}::${itemId}`
+
     const eurFormatter = new Intl.NumberFormat("es-ES", {
       style: "currency",
       currency: "EUR",
@@ -696,6 +900,29 @@
     function formatEUR(value) {
       return eurFormatter.format(Number(value) || 0);
     }
+
+    function escapeHtml(text) {
+      return String(text ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    const pencilSvg = `
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+      </svg>
+    `;
+
+    const plusSvg = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 5v14" />
+        <path d="M5 12h14" />
+      </svg>
+    `;
 
     function renderDailySales() {
       const laundry = Number(state.dailySales.laundry) || 0;
@@ -954,37 +1181,229 @@
       });
     }
 
+    function getAllVendingItems(vending) {
+      return vending.categories.flatMap((c) => c.items);
+    }
+
     function renderSectionAlert(items, vendingName) {
       const lowItems = items.filter((item) => item.stock <= item.minStock);
       if (lowItems.length === 0) {
-        return `<div class="sub-ok-banner">Inventario de ${vendingName} por encima del mínimo.</div>`;
+        return `<div class="sub-ok-banner">Inventario de ${escapeHtml(vendingName)} por encima del mínimo.</div>`;
       }
-      const namesText = lowItems.map((i) => `${i.name} (${i.stock} u.)`).join(", ");
+      const namesText = lowItems.map((i) => `${escapeHtml(i.name)} (${i.stock} u.)`).join(", ");
       return `
         <div class="sub-alert-banner" role="alert">
           <span>⚠️</span>
-          <span><strong>¡Rellenar ${vendingName}!</strong> Stock bajo en: ${namesText}.</span>
+          <span><strong>¡Rellenar ${escapeHtml(vendingName)}!</strong> Stock bajo en: ${namesText}.</span>
         </div>
       `;
     }
 
-    function renderInventoryCards(items) {
+    function startEditVending(vendingId) {
+      editingVendingId = vendingId;
+      renderVendingInventory();
+      const input = document.getElementById(`vending-name-input-${vendingId}`);
+      if (input) input.focus();
+    }
+
+    function cancelEditVending() {
+      editingVendingId = null;
+      renderVendingInventory();
+    }
+
+    function saveEditVending(vendingId) {
+      const input = document.getElementById(`vending-name-input-${vendingId}`);
+      const vending = state.vendings.find((v) => v.id === vendingId);
+      if (input && vending) {
+        const trimmed = input.value.trim();
+        if (trimmed) {
+          vending.name = trimmed;
+          saveState();
+        }
+      }
+      editingVendingId = null;
+      renderAll();
+    }
+
+    function startEditCategory(vendingId, categoryId) {
+      editingCategoryKey = `${vendingId}::${categoryId}`;
+      renderVendingInventory();
+      const input = document.getElementById(`cat-name-input-${vendingId}-${categoryId}`);
+      if (input) input.focus();
+    }
+
+    function cancelEditCategory() {
+      editingCategoryKey = null;
+      renderVendingInventory();
+    }
+
+    function saveEditCategory(vendingId, categoryId) {
+      const input = document.getElementById(`cat-name-input-${vendingId}-${categoryId}`);
+      const vending = state.vendings.find((v) => v.id === vendingId);
+      const category = vending?.categories.find((c) => c.id === categoryId);
+      if (input && category) {
+        const trimmed = input.value.trim();
+        if (trimmed) {
+          category.name = trimmed;
+          saveState();
+        }
+      }
+      editingCategoryKey = null;
+      renderVendingInventory();
+    }
+
+    function addSubsectionToVending(vendingId) {
+      const vending = state.vendings.find((v) => v.id === vendingId);
+      if (!vending || vending.categories.length >= MAX_SUBSECTIONS) return;
+
+      const nextIndex = vending.categories.length + 1;
+      const newCategory = {
+        id: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: `Sección ${nextIndex}`,
+        items: [
+          {
+            id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: "Nuevo producto",
+            stock: 6,
+            minStock: 4,
+            price: 1.50
+          }
+        ]
+      };
+
+      vending.categories.push(newCategory);
+      editingCategoryKey = `${vending.id}::${newCategory.id}`;
+      saveState();
+      renderVendingInventory();
+    }
+
+    function addProductToCategory(vendingId, categoryId) {
+      const vending = state.vendings.find((v) => v.id === vendingId);
+      const category = vending?.categories.find((c) => c.id === categoryId);
+      if (!category) return;
+
+      const newProduct = {
+        id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: "Nuevo producto",
+        stock: 6,
+        minStock: 4,
+        price: 1.50
+      };
+
+      category.items.push(newProduct);
+      editingProductKey = `${vendingId}::${categoryId}::${newProduct.id}`;
+      saveState();
+      renderVendingInventory();
+    }
+
+    function startEditProduct(vendingId, categoryId, itemId) {
+      editingProductKey = `${vendingId}::${categoryId}::${itemId}`;
+      renderVendingInventory();
+    }
+
+    function cancelEditProduct() {
+      editingProductKey = null;
+      renderVendingInventory();
+    }
+
+    function saveEditProduct(vendingId, categoryId, itemId) {
+      const vending = state.vendings.find((v) => v.id === vendingId);
+      const category = vending?.categories.find((c) => c.id === categoryId);
+      const item = category?.items.find((i) => i.id === itemId);
+      if (!item) return;
+
+      const nameEl = document.getElementById(`prod-name-${itemId}`);
+      const priceEl = document.getElementById(`prod-price-${itemId}`);
+      const stockEl = document.getElementById(`prod-stock-${itemId}`);
+      const minEl = document.getElementById(`prod-min-${itemId}`);
+
+      const newName = (nameEl?.value || "").trim();
+      const newPrice = Math.max(0, Number(priceEl?.value));
+      const newStock = Math.max(0, Math.floor(Number(stockEl?.value)));
+      const newMin = Math.max(0, Math.floor(Number(minEl?.value)));
+
+      if (newName) item.name = newName;
+      if (!Number.isNaN(newPrice)) item.price = Number(newPrice.toFixed(2));
+      if (!Number.isNaN(newStock)) item.stock = newStock;
+      if (!Number.isNaN(newMin)) item.minStock = newMin;
+
+      editingProductKey = null;
+      saveState();
+      renderVendingInventory();
+    }
+
+    function deleteProduct(vendingId, categoryId, itemId) {
+      const vending = state.vendings.find((v) => v.id === vendingId);
+      const category = vending?.categories.find((c) => c.id === categoryId);
+      if (!category) return;
+
+      category.items = category.items.filter((i) => i.id !== itemId);
+      if (editingProductKey === `${vendingId}::${categoryId}::${itemId}`) {
+        editingProductKey = null;
+      }
+      saveState();
+      renderVendingInventory();
+    }
+
+    function renderInventoryCards(vendingId, categoryId, items) {
       return items
         .map((item) => {
           const isLow = item.stock <= item.minStock;
+          const prodKey = `${vendingId}::${categoryId}::${item.id}`;
+          const isEditing = editingProductKey === prodKey;
+
           return `
             <div class="inv-item ${isLow ? "low-stock" : ""}">
               <div class="inv-top">
                 <div>
-                  <div class="inv-name">${item.name}</div>
+                  <div class="inv-name">${escapeHtml(item.name)}</div>
                   <div class="inv-price">${formatEUR(item.price)}</div>
                 </div>
-                <span class="stock-badge">${item.stock} u.</span>
+                <div class="inv-right-group">
+                  <span class="stock-badge">${item.stock} u.</span>
+                  <button class="icon-btn" type="button" title="Editar producto" aria-label="Editar ${escapeHtml(item.name)}" onclick="startEditProduct('${vendingId}', '${categoryId}', '${item.id}')">
+                    ${pencilSvg}
+                  </button>
+                </div>
               </div>
               <div class="inv-meta">
                 <span>Mínimo: ${item.minStock} u.</span>
                 ${isLow ? `<span class="inv-low-tag">⚠️ Ir a rellenar</span>` : `<span>OK</span>`}
               </div>
+
+              ${
+                isEditing
+                  ? `
+                <div class="product-edit-form">
+                  <div class="product-edit-field full-width">
+                    <label for="prod-name-${item.id}">Nombre del producto</label>
+                    <input id="prod-name-${item.id}" type="text" value="${escapeHtml(item.name)}" />
+                  </div>
+                  <div class="product-edit-field">
+                    <label for="prod-price-${item.id}">Precio (€)</label>
+                    <input id="prod-price-${item.id}" type="number" step="0.05" min="0" value="${item.price}" />
+                  </div>
+                  <div class="product-edit-field">
+                    <label for="prod-stock-${item.id}">Stock actual (u.)</label>
+                    <input id="prod-stock-${item.id}" type="number" step="1" min="0" value="${item.stock}" />
+                  </div>
+                  <div class="product-edit-field">
+                    <label for="prod-min-${item.id}">Stock mínimo (u.)</label>
+                    <input id="prod-min-${item.id}" type="number" step="1" min="0" value="${item.minStock}" />
+                  </div>
+                  <div class="product-edit-actions">
+                    <button class="btn btn-danger mini-btn" type="button" onclick="deleteProduct('${vendingId}', '${categoryId}', '${item.id}')">
+                      Eliminar
+                    </button>
+                    <div class="edit-save-group">
+                      <button class="btn mini-btn" type="button" onclick="cancelEditProduct()">Cancelar</button>
+                      <button class="btn btn-primary mini-btn" type="button" onclick="saveEditProduct('${vendingId}', '${categoryId}', '${item.id}')">Guardar</button>
+                    </div>
+                  </div>
+                </div>
+              `
+                  : ""
+              }
             </div>
           `;
         })
@@ -994,38 +1413,120 @@
     function renderVendingInventory() {
       const sectionsContainer = document.getElementById("vendingSectionsContainer");
 
-      const detergents = state.vendingInventory.filter((i) => i.section === "detergentes" && i.group === "Detergentes");
-      const softeners = state.vendingInventory.filter((i) => i.section === "detergentes" && i.group === "Suavizantes");
-      const allDetergentVending = [...detergents, ...softeners];
-      const snacks = state.vendingInventory.filter((i) => i.section === "botanas");
+      sectionsContainer.innerHTML = state.vendings
+        .map((vending) => {
+          const allItems = getAllVendingItems(vending);
+          const isEditingVending = editingVendingId === vending.id;
+          const canAddSubsection = vending.categories.length < MAX_SUBSECTIONS;
 
-      sectionsContainer.innerHTML = `
-        <div class="vending-subsection">
-          <div class="subsection-header">
-            <h3 class="subsection-title">Vending de detergentes</h3>
-            <span class="inv-price">${allDetergentVending.length} productos</span>
-          </div>
+          const headerHtml = isEditingVending
+            ? `
+              <div class="inline-edit-row">
+                <input
+                  id="vending-name-input-${vending.id}"
+                  class="inline-input"
+                  type="text"
+                  value="${escapeHtml(vending.name)}"
+                  onkeydown="if(event.key==='Enter') saveEditVending('${vending.id}'); if(event.key==='Escape') cancelEditVending();"
+                />
+                <button class="btn btn-primary mini-btn" type="button" onclick="saveEditVending('${vending.id}')">Guardar</button>
+                <button class="btn mini-btn" type="button" onclick="cancelEditVending()">Cancelar</button>
+              </div>
+            `
+            : `
+              <div class="subsection-header">
+                <h3 class="subsection-title">${escapeHtml(vending.name)}</h3>
+                <div class="subsection-right">
+                  <span class="inv-price">${allItems.length} productos</span>
+                  <button
+                    class="icon-btn"
+                    type="button"
+                    title="Cambiar nombre de la vending"
+                    aria-label="Cambiar nombre de ${escapeHtml(vending.name)}"
+                    onclick="startEditVending('${vending.id}')"
+                  >
+                    ${pencilSvg}
+                  </button>
+                </div>
+              </div>
+            `;
 
-          ${renderSectionAlert(allDetergentVending, "vending de detergentes")}
+          const categoriesHtml = vending.categories
+            .map((category) => {
+              const catKey = `${vending.id}::${category.id}`;
+              const isEditingCat = editingCategoryKey === catKey;
 
-          <div class="category-label">Detergentes</div>
-          <div class="inventory-list">${renderInventoryCards(detergents)}</div>
+              const catTopHtml = isEditingCat
+                ? `
+                  <div class="inline-edit-row">
+                    <input
+                      id="cat-name-input-${vending.id}-${category.id}"
+                      class="inline-input"
+                      type="text"
+                      value="${escapeHtml(category.name)}"
+                      onkeydown="if(event.key==='Enter') saveEditCategory('${vending.id}', '${category.id}'); if(event.key==='Escape') cancelEditCategory();"
+                    />
+                    <button class="btn btn-primary mini-btn" type="button" onclick="saveEditCategory('${vending.id}', '${category.id}')">Guardar</button>
+                    <button class="btn mini-btn" type="button" onclick="cancelEditCategory()">Cancelar</button>
+                  </div>
+                `
+                : `
+                  <div class="category-header">
+                    <div class="category-label-group">
+                      <span class="category-label">${escapeHtml(category.name)}</span>
+                      <button
+                        class="icon-btn"
+                        type="button"
+                        title="Editar nombre de la subsección"
+                        aria-label="Editar nombre de ${escapeHtml(category.name)}"
+                        onclick="startEditCategory('${vending.id}', '${category.id}')"
+                      >
+                        ${pencilSvg}
+                      </button>
+                    </div>
+                    <div class="category-actions">
+                      <button
+                        class="btn mini-btn"
+                        type="button"
+                        title="Añadir producto a ${escapeHtml(category.name)}"
+                        onclick="addProductToCategory('${vending.id}', '${category.id}')"
+                      >
+                        + Producto
+                      </button>
+                      <button
+                        class="icon-btn"
+                        type="button"
+                        title="${canAddSubsection ? `Añadir subsección (máx. ${MAX_SUBSECTIONS})` : `Máximo de ${MAX_SUBSECTIONS} subsecciones alcanzado`}"
+                        aria-label="Añadir subsección"
+                        ${canAddSubsection ? "" : "disabled"}
+                        onclick="addSubsectionToVending('${vending.id}')"
+                      >
+                        ${plusSvg}
+                      </button>
+                    </div>
+                  </div>
+                `;
 
-          <div class="category-label">Suavizantes</div>
-          <div class="inventory-list">${renderInventoryCards(softeners)}</div>
-        </div>
+              return `
+                <div class="category-block">
+                  ${catTopHtml}
+                  <div class="inventory-list">
+                    ${renderInventoryCards(vending.id, category.id, category.items)}
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
 
-        <div class="vending-subsection">
-          <div class="subsection-header">
-            <h3 class="subsection-title">Vending de botanas</h3>
-            <span class="inv-price">${snacks.length} productos</span>
-          </div>
-
-          ${renderSectionAlert(snacks, "vending de botanas")}
-
-          <div class="inventory-list">${renderInventoryCards(snacks)}</div>
-        </div>
-      `;
+          return `
+            <div class="vending-subsection">
+              ${headerHtml}
+              ${renderSectionAlert(allItems, vending.name)}
+              ${categoriesHtml}
+            </div>
+          `;
+        })
+        .join("");
     }
 
     function renderAll() {
@@ -1044,6 +1545,9 @@
 
     document.getElementById("resetDataBtn").addEventListener("click", () => {
       state = cloneInitialState();
+      editingVendingId = null;
+      editingCategoryKey = null;
+      editingProductKey = null;
       saveState();
       renderAll();
     });
