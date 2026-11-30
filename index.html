@@ -111,10 +111,10 @@
       border: 1px solid var(--border);
       background: var(--bg-card);
       color: var(--text-main);
-      min-height: 38px;
-      padding: 8px 14px;
+      min-height: 36px;
+      padding: 7px 13px;
       border-radius: 10px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
       touch-action: manipulation;
@@ -142,10 +142,10 @@
     }
 
     .btn-sm {
-      min-height: 36px;
-      padding: 6px 12px;
-      font-size: 0.8rem;
-      border-radius: 9px;
+      min-height: 32px;
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      border-radius: 8px;
     }
 
     /* 2. Ventas del día en € */
@@ -210,7 +210,7 @@
       font-weight: 700;
     }
 
-    /* 3. Tres paneles principales en fila (móvil: columna única) */
+    /* 3. Tres paneles principales en fila */
     .panels-grid {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -349,11 +349,13 @@
       white-space: nowrap;
     }
 
-    /* Panel derecho: Inventario y alertas */
+    /* Panel derecho: Inventario y alertas con dos subsecciones */
     .alerts-stack {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
+      max-height: 110px;
+      overflow-y: auto;
     }
 
     .alert-banner {
@@ -361,42 +363,81 @@
       border: 1px solid #fecaca;
       border-left: 4px solid var(--warn-border);
       color: var(--warn-text);
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 0.82rem;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 0.78rem;
       font-weight: 600;
       display: flex;
       align-items: flex-start;
-      gap: 8px;
+      gap: 7px;
     }
 
     .ok-banner {
       background: var(--success-soft);
       border: 1px solid #bbf7d0;
       color: var(--success);
-      padding: 9px 12px;
-      border-radius: 12px;
-      font-size: 0.82rem;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 0.78rem;
       font-weight: 600;
+    }
+
+    .vending-sections {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+      max-height: 460px;
+      padding-right: 2px;
+    }
+
+    .vending-subsection {
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .subsection-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    .subsection-title {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--accent-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .category-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 2px;
     }
 
     .inventory-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      overflow-y: auto;
-      max-height: 380px;
-      padding-right: 2px;
+      gap: 7px;
     }
 
     .inv-item {
       border: 1px solid var(--border);
-      background: var(--bg-subtle);
-      border-radius: 14px;
-      padding: 11px 13px;
+      background: var(--bg-card);
+      border-radius: 11px;
+      padding: 8px 10px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
 
     .inv-item.low-stock {
@@ -407,24 +448,24 @@
     .inv-top {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
       gap: 8px;
     }
 
     .inv-name {
       font-weight: 700;
-      font-size: 0.9rem;
+      font-size: 0.84rem;
     }
 
-    .inv-machine {
-      font-size: 0.75rem;
+    .inv-price {
+      font-size: 0.73rem;
       color: var(--text-muted);
     }
 
     .stock-badge {
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 700;
-      padding: 3px 9px;
+      padding: 2px 8px;
       border-radius: 999px;
       background: var(--accent-soft);
       color: var(--accent-dark);
@@ -441,15 +482,14 @@
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 8px;
-      font-size: 0.78rem;
+      gap: 6px;
+      font-size: 0.74rem;
       color: var(--text-muted);
     }
 
     .inv-btns {
       display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 5px;
     }
 
     .footer-note {
@@ -505,7 +545,7 @@
 
     <!-- TRES PANELES PRINCIPALES EN FILA -->
     <main class="panels-grid">
-      <!-- PANEL IZQUIERDO: Ventas del mes por máquina (barras horizontales - 10 máquinas) -->
+      <!-- PANEL IZQUIERDO: Ventas del mes por máquina -->
       <section class="panel" aria-label="Ventas del mes por máquina">
         <div class="panel-header">
           <div>
@@ -523,12 +563,12 @@
         </div>
       </section>
 
-      <!-- PANEL CENTRAL: Gráfico de ventas interactivo (Semana, Mes, Año, Desde el inicio) -->
+      <!-- PANEL CENTRAL: Gráfico de ventas interactivo -->
       <section class="panel" aria-label="Gráfico de ventas interactivo">
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Evolución de ventas</h2>
-            <p class="panel-desc">Selecciona el rango temporal en €</p>
+            <p class="panel-desc">Selecciona el rango temporal</p>
           </div>
         </div>
 
@@ -554,13 +594,13 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Inventario Vending</h2>
-            <p class="panel-desc">Detergente, suavizante y golosinas con alerta de reposición</p>
+            <p class="panel-desc">Dos máquinas expendedoras con alertas de reposición</p>
           </div>
         </div>
 
         <div class="alerts-stack" id="vendingAlertsContainer"></div>
 
-        <div class="inventory-list" id="vendingInventoryList"></div>
+        <div class="vending-sections" id="vendingSectionsContainer"></div>
       </section>
     </main>
 
@@ -570,7 +610,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "lavanderia_cleo_state_v3";
+    const STORAGE_KEY = "lavanderia_cleo_state_v4";
 
     const INITIAL_STATE = {
       dailySales: {
@@ -586,8 +626,8 @@
         { id: "S1", numText: "#1", fullLabel: "Secadora #1", type: "Secadora", amount: 275.00 },
         { id: "S2", numText: "#2", fullLabel: "Secadora #2", type: "Secadora", amount: 260.00 },
         { id: "S3", numText: "#3", fullLabel: "Secadora #3", type: "Secadora", amount: 248.00 },
-        { id: "V1", numText: "#1", fullLabel: "Vending #1 (Detergente/Suav.)", type: "Vending", amount: 194.50 },
-        { id: "V2", numText: "#2", fullLabel: "Vending #2 (Golosinas)", type: "Vending", amount: 142.80 }
+        { id: "V1", numText: "#1", fullLabel: "Vending #1 (Detergentes y suavizantes)", type: "Vending", amount: 194.50 },
+        { id: "V2", numText: "#2", fullLabel: "Vending #2 (Botanas)", type: "Vending", amount: 142.80 }
       ],
       periods: {
         week: {
@@ -612,46 +652,34 @@
         }
       },
       vendingInventory: [
-        {
-          id: "detergente",
-          name: "Detergente líquido (dosis)",
-          machine: "Vending #1 — Insumos de lavado",
-          stock: 3,
-          minStock: 5,
-          price: 2.50,
-          restockAmount: 20,
-          machineIndex: 8
-        },
-        {
-          id: "suavizante",
-          name: "Suavizante concentrado (dosis)",
-          machine: "Vending #1 — Insumos de lavado",
-          stock: 11,
-          minStock: 5,
-          price: 2.00,
-          restockAmount: 20,
-          machineIndex: 8
-        },
-        {
-          id: "golosinas-choco",
-          name: "Golosinas / Chocolates",
-          machine: "Vending #2 — Golosinas",
-          stock: 2,
-          minStock: 6,
-          price: 1.50,
-          restockAmount: 24,
-          machineIndex: 9
-        },
-        {
-          id: "golosinas-caramelos",
-          name: "Golosinas / Caramelos y snacks",
-          machine: "Vending #2 — Golosinas",
-          stock: 14,
-          minStock: 6,
-          price: 1.20,
-          restockAmount: 24,
-          machineIndex: 9
-        }
+        // Subsección superior: Vending de detergentes (detergentes + suavizantes)
+        { id: "det-ariel", section: "detergentes", group: "Detergentes", name: "Ariel", stock: 3, minStock: 4, price: 2.20, restockAmount: 15, machineIndex: 8 },
+        { id: "det-skip", section: "detergentes", group: "Detergentes", name: "Skip", stock: 7, minStock: 4, price: 2.10, restockAmount: 15, machineIndex: 8 },
+        { id: "det-colon", section: "detergentes", group: "Detergentes", name: "Colon", stock: 2, minStock: 4, price: 1.90, restockAmount: 15, machineIndex: 8 },
+        { id: "det-dixan", section: "detergentes", group: "Detergentes", name: "Dixan", stock: 8, minStock: 4, price: 2.10, restockAmount: 15, machineIndex: 8 },
+        { id: "det-wipp", section: "detergentes", group: "Detergentes", name: "Wipp Express", stock: 6, minStock: 4, price: 2.00, restockAmount: 15, machineIndex: 8 },
+        { id: "det-norit", section: "detergentes", group: "Detergentes", name: "Norit", stock: 9, minStock: 4, price: 2.30, restockAmount: 15, machineIndex: 8 },
+
+        { id: "suav-vernel", section: "detergentes", group: "Suavizantes", name: "Vernel", stock: 3, minStock: 4, price: 1.80, restockAmount: 15, machineIndex: 8 },
+        { id: "suav-mimosin", section: "detergentes", group: "Suavizantes", name: "Mimosín", stock: 8, minStock: 4, price: 1.80, restockAmount: 15, machineIndex: 8 },
+        { id: "suav-lenor", section: "detergentes", group: "Suavizantes", name: "Lenor", stock: 7, minStock: 4, price: 2.00, restockAmount: 15, machineIndex: 8 },
+        { id: "suav-flor", section: "detergentes", group: "Suavizantes", name: "Flor", stock: 6, minStock: 4, price: 1.70, restockAmount: 15, machineIndex: 8 },
+        { id: "suav-san", section: "detergentes", group: "Suavizantes", name: "San", stock: 10, minStock: 4, price: 1.60, restockAmount: 15, machineIndex: 8 },
+        { id: "suav-norit", section: "detergentes", group: "Suavizantes", name: "Norit", stock: 5, minStock: 4, price: 1.90, restockAmount: 15, machineIndex: 8 },
+
+        // Subsección inferior: Vending de botanas
+        { id: "bot-font-vella", section: "botanas", group: "Bebidas y snacks", name: "Font Vella", stock: 9, minStock: 5, price: 1.20, restockAmount: 20, machineIndex: 9 },
+        { id: "bot-coca-cola", section: "botanas", group: "Bebidas y snacks", name: "Coca-Cola", stock: 4, minStock: 5, price: 1.50, restockAmount: 20, machineIndex: 9 },
+        { id: "bot-aquarius", section: "botanas", group: "Bebidas y snacks", name: "Aquarius", stock: 8, minStock: 5, price: 1.50, restockAmount: 20, machineIndex: 9 },
+        { id: "bot-lays", section: "botanas", group: "Bebidas y snacks", name: "Lay's (al punto de sal)", stock: 3, minStock: 5, price: 1.40, restockAmount: 20, machineIndex: 9 },
+        { id: "bot-doritos", section: "botanas", group: "Bebidas y snacks", name: "Doritos (Tex-Mex)", stock: 7, minStock: 5, price: 1.50, restockAmount: 20, machineIndex: 9 },
+        { id: "bot-ruffles", section: "botanas", group: "Bebidas y snacks", name: "Ruffles (jamón)", stock: 6, minStock: 5, price: 1.50, restockAmount: 20, machineIndex: 9 },
+        { id: "bot-cheetos", section: "botanas", group: "Bebidas y snacks", name: "Cheetos (Pandilla o Pelotazos)", stock: 2, minStock: 5, price: 1.40, restockAmount: 20, machineIndex: 9 },
+        { id: "bot-gublins", section: "botanas", group: "Bebidas y snacks", name: "Gublins / Aspitos", stock: 8, minStock: 5, price: 1.20, restockAmount: 20, machineIndex: 9 },
+        { id: "bot-kitkat", section: "botanas", group: "Bebidas y snacks", name: "KitKat", stock: 10, minStock: 5, price: 1.30, restockAmount: 20, machineIndex: 9 },
+        { id: "bot-kinder-bueno", section: "botanas", group: "Bebidas y snacks", name: "Kinder Bueno", stock: 6, minStock: 5, price: 1.60, restockAmount: 20, machineIndex: 9 },
+        { id: "bot-oreo", section: "botanas", group: "Bebidas y snacks", name: "Oreo", stock: 9, minStock: 5, price: 1.25, restockAmount: 20, machineIndex: 9 },
+        { id: "bot-filipinos", section: "botanas", group: "Bebidas y snacks", name: "Filipinos", stock: 7, minStock: 5, price: 1.35, restockAmount: 20, machineIndex: 9 }
       ]
     };
 
@@ -682,7 +710,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch {
-        // Ignorar si localStorage no está disponible en modo privado estricto
+        // Ignorar si localStorage no está disponible
       }
     }
 
@@ -1001,54 +1029,86 @@
       renderAll();
     }
 
+    function renderInventoryCards(items) {
+      return items
+        .map((item) => {
+          const isLow = item.stock <= item.minStock;
+          const vendingTag = item.section === "detergentes" ? "Vending detergentes" : "Vending botanas";
+          return `
+            <div class="inv-item ${isLow ? "low-stock" : ""}">
+              <div class="inv-top">
+                <div>
+                  <div class="inv-name">${item.name}</div>
+                  <div class="inv-price">${vendingTag} · ${formatEUR(item.price)}</div>
+                </div>
+                <span class="stock-badge">${item.stock} u.</span>
+              </div>
+              <div class="inv-controls">
+                <span>Mínimo: ${item.minStock} u.</span>
+                <div class="inv-btns">
+                  <button class="btn btn-sm" type="button" onclick="sellVendingItem('${item.id}')" ${item.stock <= 0 ? "disabled" : ""}>
+                    Vender 1
+                  </button>
+                  <button class="btn btn-sm btn-primary" type="button" onclick="restockVendingItem('${item.id}')">
+                    +${item.restockAmount} Rellenar
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
     function renderVendingInventory() {
       const alertsContainer = document.getElementById("vendingAlertsContainer");
-      const listContainer = document.getElementById("vendingInventoryList");
+      const sectionsContainer = document.getElementById("vendingSectionsContainer");
 
       const lowItems = state.vendingInventory.filter((item) => item.stock <= item.minStock);
 
       if (lowItems.length === 0) {
-        alertsContainer.innerHTML = `<div class="ok-banner">Todo el inventario de las máquinas expendedoras está por encima del nivel mínimo.</div>`;
+        alertsContainer.innerHTML = `<div class="ok-banner">Todo el inventario de ambas máquinas expendedoras está por encima del mínimo.</div>`;
       } else {
         alertsContainer.innerHTML = lowItems
-          .map(
-            (item) => `
-          <div class="alert-banner" role="alert">
-            <span>⚠️</span>
-            <span><strong>¡Rellenar máquina!</strong> ${item.name} (${item.machine}) está en ${item.stock} u. (mínimo: ${item.minStock}).</span>
-          </div>
-        `
-          )
+          .map((item) => {
+            const vendingLabel = item.section === "detergentes" ? "Vending de detergentes" : "Vending de botanas";
+            return `
+              <div class="alert-banner" role="alert">
+                <span>⚠️</span>
+                <span><strong>¡Rellenar ${vendingLabel}!</strong> ${item.name} (${item.group}) tiene ${item.stock} u. (mínimo: ${item.minStock}).</span>
+              </div>
+            `;
+          })
           .join("");
       }
 
-      listContainer.innerHTML = state.vendingInventory
-        .map((item) => {
-          const isLow = item.stock <= item.minStock;
-          return `
-          <div class="inv-item ${isLow ? "low-stock" : ""}">
-            <div class="inv-top">
-              <div>
-                <div class="inv-name">${item.name}</div>
-                <div class="inv-machine">${item.machine} · ${formatEUR(item.price)}</div>
-              </div>
-              <span class="stock-badge">${item.stock} u.</span>
-            </div>
-            <div class="inv-controls">
-              <span>Mínimo: ${item.minStock} u.</span>
-              <div class="inv-btns">
-                <button class="btn btn-sm" type="button" onclick="sellVendingItem('${item.id}')" ${item.stock <= 0 ? "disabled" : ""}>
-                  Vender 1
-                </button>
-                <button class="btn btn-sm btn-primary" type="button" onclick="restockVendingItem('${item.id}')">
-                  +${item.restockAmount} Rellenar
-                </button>
-              </div>
-            </div>
+      const detergents = state.vendingInventory.filter((i) => i.section === "detergentes" && i.group === "Detergentes");
+      const softeners = state.vendingInventory.filter((i) => i.section === "detergentes" && i.group === "Suavizantes");
+      const snacks = state.vendingInventory.filter((i) => i.section === "botanas");
+
+      sectionsContainer.innerHTML = `
+        <div class="vending-subsection">
+          <div class="subsection-header">
+            <h3 class="subsection-title">Vending de detergentes</h3>
+            <span class="inv-price">${detergents.length + softeners.length} productos</span>
           </div>
-        `;
-        })
-        .join("");
+
+          <div class="category-label">Detergentes</div>
+          <div class="inventory-list">${renderInventoryCards(detergents)}</div>
+
+          <div class="category-label">Suavizantes</div>
+          <div class="inventory-list">${renderInventoryCards(softeners)}</div>
+        </div>
+
+        <div class="vending-subsection">
+          <div class="subsection-header">
+            <h3 class="subsection-title">Vending de botanas</h3>
+            <span class="inv-price">${snacks.length} productos</span>
+          </div>
+
+          <div class="inventory-list">${renderInventoryCards(snacks)}</div>
+        </div>
+      `;
     }
 
     function renderAll() {
