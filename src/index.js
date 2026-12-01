@@ -103,7 +103,7 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
   const targetMonth = /^\d{4}-\d{2}$/.test(requestedMonth || "") ? requestedMonth : cur.monthStr;
   const targetYear = /^\d{4}$/.test(requestedYear || "") ? Number(requestedYear) : cur.year;
 
-  // Ventas del día actual
+  // Ventas del día actual (incluye ventas de máquinas eliminadas)
   const todayRow = await db
     .prepare(
       `SELECT
@@ -193,7 +193,7 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
   const maxMonthAllowed = targetYear === cur.year ? cur.monthIndex + 1 : 12;
   const yearValues = monthNames.map((_, idx) => (idx + 1 <= maxMonthAllowed ? yearMap.get(idx + 1) || 0 : null));
 
-  // Histórico desde el inicio
+  // Histórico desde el inicio (incluye ventas de máquinas eliminadas)
   const allYearsRows = await db
     .prepare(
       `SELECT strftime('%Y', occurred_at) AS yr, COALESCE(SUM(amount_eur), 0) AS total
@@ -329,18 +329,30 @@ export default {
 
       if (pathname === "/api/reports" && request.method === "GET") {
         const format = url.searchParams.get("format") || "json";
+        // Incluye todas las ventas históricas en sales_events aunque la máquina haya sido eliminada
         const reportRows = await env.DB.prepare(
           `SELECT
+             COALESCE(m.id, s.machine_id) AS machine_id,
+             COALESCE(m.name, s.machine_id) AS machine_name,
+             COALESCE(m.machine_type, CASE WHEN s.category_type = 'vending' THEN 'Vending' ELSE 'Lavandería' END) AS machine_type,
+             COALESCE(m.conn_status, 'Eliminada') AS conn_status,
+             COUNT(s.id) AS total_operations,
+             COALESCE(SUM(s.amount_eur), 0) AS total_eur
+           FROM sales_events s
+           LEFT JOIN machines m ON m.id = s.machine_id
+           GROUP BY COALESCE(m.id, s.machine_id)
+
+           UNION ALL
+
+           SELECT
              m.id AS machine_id,
              m.name AS machine_name,
              m.machine_type,
              m.conn_status,
-             COUNT(s.id) AS total_operations,
-             COALESCE(SUM(s.amount_eur), 0) AS total_eur
+             0 AS total_operations,
+             0.00 AS total_eur
            FROM machines m
-           LEFT JOIN sales_events s ON s.machine_id = m.id
-           GROUP BY m.id
-           ORDER BY ${MACHINE_GROUP_ORDER_SQL}`
+           WHERE NOT EXISTS (SELECT 1 FROM sales_events s WHERE s.machine_id = m.id)`
         ).all();
 
         const rows = reportRows.results || [];
@@ -422,10 +434,12 @@ export default {
 
       if (laundryMatch && request.method === "DELETE") {
         const machineId = decodeURIComponent(laundryMatch[1]);
-        await env.DB.batch([
-          env.DB.prepare(`DELETE FROM sales_events WHERE machine_id = ?`).bind(machineId),
-          env.DB.prepare(`DELETE FROM machines WHERE id = ? AND machine_type IN ('Lavadora', 'Secadora')`).bind(machineId)
-        ]);
+        // Solo se elimina la máquina; sales_events se conserva intacta
+        await env.DB.prepare(
+          `DELETE FROM machines WHERE id = ? AND machine_type IN ('Lavadora', 'Secadora')`
+        )
+          .bind(machineId)
+          .run();
         return jsonResponse({ ok: true });
       }
 
@@ -509,10 +523,10 @@ export default {
 
       if (vendingMatch && request.method === "DELETE") {
         const vendingId = decodeURIComponent(vendingMatch[1]);
+        // Se eliminan sus productos, categorías y la máquina vending, pero NO sales_events
         await env.DB.batch([
           env.DB.prepare(`DELETE FROM vending_products WHERE vending_id = ?`).bind(vendingId),
           env.DB.prepare(`DELETE FROM vending_categories WHERE vending_id = ?`).bind(vendingId),
-          env.DB.prepare(`DELETE FROM sales_events WHERE machine_id = ?`).bind(vendingId),
           env.DB.prepare(`DELETE FROM machines WHERE id = ? AND machine_type = 'Vending'`).bind(vendingId)
         ]);
         return jsonResponse({ ok: true });
