@@ -39,13 +39,46 @@ function formatMachineDisplayName(row, fallbackIndex) {
   return `Vending ${rawNum}`;
 }
 
+function getGroupBounds(machineType) {
+  if (machineType === "Lavadora") return { min: 1000, max: 1999, base: 1000 };
+  if (machineType === "Secadora") return { min: 2000, max: 2999, base: 2000 };
+  return { min: 3000, max: 3999, base: 3000 };
+}
+
+async function getNextGroupSortOrder(db, machineType) {
+  const bounds = getGroupBounds(machineType);
+  const row = await db
+    .prepare(
+      `SELECT COALESCE(MAX(sort_order), ?) AS maxOrder
+       FROM machines
+       WHERE machine_type = ?
+         AND sort_order >= ?
+         AND sort_order <= ?`
+    )
+    .bind(bounds.base, machineType, bounds.min, bounds.max)
+    .first();
+
+  return (Number(row?.maxOrder) || bounds.base) + 1;
+}
+
+const MACHINE_GROUP_ORDER_SQL = `
+  CASE m.machine_type
+    WHEN 'Lavadora' THEN 1
+    WHEN 'Secadora' THEN 2
+    ELSE 3
+  END ASC,
+  m.sort_order ASC,
+  m.created_at ASC,
+  m.rowid ASC
+`;
+
 async function getLaundryMachines(db) {
   const rows = await db
     .prepare(
       `SELECT id, num_text AS numText, name, machine_type AS type, conn_status AS connStatus, sort_order AS sortOrder
-       FROM machines
+       FROM machines m
        WHERE machine_type IN ('Lavadora', 'Secadora')
-       ORDER BY sort_order ASC, created_at ASC`
+       ORDER BY ${MACHINE_GROUP_ORDER_SQL}`
     )
     .all();
 
@@ -81,7 +114,7 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
     )
     .first();
 
-  // Ventas del mes en curso por máquina
+  // Ventas del mes en curso por máquina (agrupadas: Lavadoras -> Secadoras -> Vending)
   const monthlyRows = await db
     .prepare(
       `SELECT
@@ -95,7 +128,7 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
          ON s.machine_id = m.id
          AND strftime('%Y-%m', s.occurred_at) = strftime('%Y-%m', 'now')
        GROUP BY m.id
-       ORDER BY m.sort_order ASC, m.created_at ASC`
+       ORDER BY ${MACHINE_GROUP_ORDER_SQL}`
     )
     .all();
 
@@ -178,9 +211,9 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
   const vendingRows = await db
     .prepare(
       `SELECT id, name, conn_type, conn_status, iccid, imei, apn
-       FROM machines
+       FROM machines m
        WHERE machine_type = 'Vending'
-       ORDER BY sort_order ASC, created_at ASC`
+       ORDER BY ${MACHINE_GROUP_ORDER_SQL}`
     )
     .all();
 
@@ -307,7 +340,7 @@ export default {
            FROM machines m
            LEFT JOIN sales_events s ON s.machine_id = m.id
            GROUP BY m.id
-           ORDER BY m.sort_order ASC`
+           ORDER BY ${MACHINE_GROUP_ORDER_SQL}`
         ).all();
 
         const rows = reportRows.results || [];
@@ -342,11 +375,7 @@ export default {
           .bind(machineType)
           .first();
         const nextNum = (Number(countRow?.cnt) || 0) + 1;
-
-        const maxOrderRow = await env.DB.prepare(
-          `SELECT COALESCE(MAX(sort_order), 0) AS maxOrder FROM machines WHERE machine_type IN ('Lavadora', 'Secadora')`
-        ).first();
-        const nextOrder = (Number(maxOrderRow?.maxOrder) || 0) + 1;
+        const nextOrder = await getNextGroupSortOrder(env.DB, machineType);
 
         const machineId = `${idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
         const numText = `${prefix}#${nextNum}`;
@@ -406,6 +435,7 @@ export default {
           `SELECT COUNT(*) AS cnt FROM machines WHERE machine_type = 'Vending'`
         ).first();
         const nextNum = (Number(countRow?.cnt) || 0) + 1;
+        const nextOrder = await getNextGroupSortOrder(env.DB, "Vending");
 
         const vendingId = `vending-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const statements = [
@@ -421,7 +451,7 @@ export default {
             body.simConfig?.iccid || "",
             body.simConfig?.imei || "",
             body.simConfig?.apn || "",
-            10 + nextNum
+            nextOrder
           )
         ];
 
@@ -593,3 +623,37 @@ export default {
     }
   }
 };
+```[cite: 1]
+
+---
+
+### ✅ Cómo verificar en D1 y en el gráfico
+
+<Steps>
+  <Step subtitle="En la consola SQL de D1" title="Normaliza el sort_order de las máquinas existentes">
+    Si ya creaste máquinas en la prueba anterior con `sort_order` suelto, actualiza su `sort_order` por grupo para que queden limpias (`1001..` lavadoras, `2001..` secadoras, `3001..` vending):
+    ```sql
+    WITH ordered AS (
+      SELECT
+        id,
+        CASE machine_type
+          WHEN 'Lavadora' THEN 1000 + ROW_NUMBER() OVER (PARTITION BY machine_type ORDER BY created_at ASC, rowid ASC)
+          WHEN 'Secadora' THEN 2000 + ROW_NUMBER() OVER (PARTITION BY machine_type ORDER BY created_at ASC, rowid ASC)
+          ELSE 3000 + ROW_NUMBER() OVER (PARTITION BY machine_type ORDER BY created_at ASC, rowid ASC)
+        END AS new_sort
+      FROM machines
+    )
+    UPDATE machines
+    SET sort_order = (SELECT new_sort FROM ordered WHERE ordered.id = machines.id);
+    ```
+    *Verification:* Ejecuta `SELECT id, name, machine_type, sort_order FROM machines ORDER BY sort_order ASC;` y confirma que todas las lavadoras están en `1000s`, las secadoras en `2000s` y las vending en `3000s`.
+  </Step>
+  <Step subtitle="En GitHub y Cloudflare" title="Sube el index.js actualizado y despliega">
+    Copia el `index.js` completo en `src/index.js`, haz `commit` y `push` a `main`, y espera a que termine el despliegue en Cloudflare Workers & Pages[cite: 1, 4].
+    *Verification:* Abre `[https://lavanderia-cleo.keronas.workers.dev/](https://lavanderia-cleo.keronas.workers.dev/)` y pulsa **Actualizar D1** sin errores en la nota inferior[cite: 2].
+  </Step>
+  <Step subtitle="En el primer panel" title="Agrega lavadoras/secadoras con nombres distintos">
+    Crea por ejemplo una lavadora llamada `Lavadora 3` y luego otra llamada `Lavadora 1`, y agrega una secadora nueva[cite: 7].
+    *Verification:* En **Ventas del mes por máquina**, «Lavadora 3» aparece antes que «Lavadora 1» al final del grupo de lavadoras, seguida por el grupo completo de secadoras y al final las vending[cite: 7].
+  </Step>
+</Steps>
