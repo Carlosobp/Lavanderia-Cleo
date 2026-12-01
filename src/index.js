@@ -27,13 +27,16 @@ function formatMachineDisplayName(row, fallbackIndex) {
     String(row.fullLabel || "").match(/\d+/)?.[0] ||
     String(fallbackIndex + 1);
 
+  if (row.fullLabel && String(row.fullLabel).trim()) {
+    return String(row.fullLabel).trim();
+  }
   if (type === "Lavadora") {
     return `Lavadora ${rawNum}`;
   }
   if (type === "Secadora") {
     return `Secadora ${rawNum}`;
   }
-  return (row.fullLabel && String(row.fullLabel).trim()) || `Vending ${rawNum}`;
+  return `Vending ${rawNum}`;
 }
 
 async function getLaundryMachines(db) {
@@ -369,6 +372,25 @@ export default {
       }
 
       const laundryMatch = pathname.match(/^\/api\/laundry-machines\/([^/]+)$/);
+      if (laundryMatch && request.method === "PUT") {
+        const machineId = decodeURIComponent(laundryMatch[1]);
+        const body = await request.json();
+        const trimmedName = String(body.name || "").trim();
+        if (!trimmedName) {
+          return jsonResponse({ error: "El nombre de la máquina es obligatorio" }, 400);
+        }
+
+        await env.DB.prepare(
+          `UPDATE machines
+           SET name = ?
+           WHERE id = ? AND machine_type IN ('Lavadora', 'Secadora')`
+        )
+          .bind(trimmedName, machineId)
+          .run();
+
+        return jsonResponse({ ok: true, id: machineId, name: trimmedName });
+      }
+
       if (laundryMatch && request.method === "DELETE") {
         const machineId = decodeURIComponent(laundryMatch[1]);
         await env.DB.batch([
