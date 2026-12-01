@@ -27,16 +27,16 @@ function formatMachineDisplayName(row, fallbackIndex) {
     String(row.fullLabel || "").match(/\d+/)?.[0] ||
     String(fallbackIndex + 1);
 
-  if (row.fullLabel && String(row.fullLabel).trim()) {
-    return String(row.fullLabel).trim();
-  }
-  if (type === "Lavadora") {
-    return `Lavadora ${rawNum}`;
-  }
-  if (type === "Secadora") {
-    return `Secadora ${rawNum}`;
-  }
-  return `Vending ${rawNum}`;
+  const baseName =
+    row.fullLabel && String(row.fullLabel).trim()
+      ? String(row.fullLabel).trim()
+      : type === "Lavadora"
+        ? `Lavadora ${rawNum}`
+        : type === "Secadora"
+          ? `Secadora ${rawNum}`
+          : `Vending ${rawNum}`;
+
+  return Number(row.isRetired) === 1 ? `${baseName} (Retirada)` : baseName;
 }
 
 function getGroupBounds(machineType) {
@@ -103,7 +103,7 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
   const targetMonth = /^\d{4}-\d{2}$/.test(requestedMonth || "") ? requestedMonth : cur.monthStr;
   const targetYear = /^\d{4}$/.test(requestedYear || "") ? Number(requestedYear) : cur.year;
 
-  // Ventas del día actual (siempre desde sales_events, sin depender de que exista la máquina)
+  // Ventas del día actual (activas + retiradas)
   const todayRow = await db
     .prepare(
       `SELECT
@@ -114,25 +114,67 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
     )
     .first();
 
-  // Ventas del mes en curso por máquina (agrupadas: Lavadoras -> Secadoras -> Vending)
+  // Ventas del mes en curso por máquina: activas + retiradas con ventas este mes
   const monthlyRows = await db
     .prepare(
       `SELECT
-         m.id,
-         m.num_text AS numText,
-         m.name AS fullLabel,
-         m.machine_type AS type,
-         COALESCE(SUM(s.amount_eur), 0) AS amount
-       FROM machines m
-       LEFT JOIN sales_events s
-         ON s.machine_id = m.id
-         AND strftime('%Y-%m', s.occurred_at) = strftime('%Y-%m', 'now')
-       GROUP BY m.id
-       ORDER BY ${MACHINE_GROUP_ORDER_SQL}`
+         id,
+         numText,
+         fullLabel,
+         type,
+         isRetired,
+         amount
+       FROM (
+         SELECT
+           m.id AS id,
+           m.num_text AS numText,
+           m.name AS fullLabel,
+           m.machine_type AS type,
+           0 AS isRetired,
+           m.sort_order AS sortOrder,
+           m.created_at AS createdAt,
+           m.rowid AS rowOrd,
+           COALESCE(SUM(s.amount_eur), 0) AS amount
+         FROM machines m
+         LEFT JOIN sales_events s
+           ON s.machine_id = m.id
+           AND strftime('%Y-%m', s.occurred_at) = strftime('%Y-%m', 'now')
+         GROUP BY m.id
+
+         UNION ALL
+
+         SELECT
+           COALESCE(s.machine_id, 'retired-' || COALESCE(s.machine_name, 'unknown')) AS id,
+           '' AS numText,
+           COALESCE(MAX(s.machine_name), s.machine_id, 'Máquina retirada') AS fullLabel,
+           COALESCE(
+             MAX(s.machine_type),
+             CASE WHEN MAX(s.category_type) = 'vending' THEN 'Vending' ELSE 'Lavadora' END
+           ) AS type,
+           1 AS isRetired,
+           999999 AS sortOrder,
+           MIN(s.occurred_at) AS createdAt,
+           MIN(s.rowid) AS rowOrd,
+           COALESCE(SUM(s.amount_eur), 0) AS amount
+         FROM sales_events s
+         WHERE strftime('%Y-%m', s.occurred_at) = strftime('%Y-%m', 'now')
+           AND (s.machine_id IS NULL OR NOT EXISTS (SELECT 1 FROM machines m WHERE m.id = s.machine_id))
+         GROUP BY COALESCE(s.machine_id, s.machine_name)
+       ) combined
+       ORDER BY
+         CASE type
+           WHEN 'Lavadora' THEN 1
+           WHEN 'Secadora' THEN 2
+           ELSE 3
+         END ASC,
+         isRetired ASC,
+         sortOrder ASC,
+         createdAt ASC,
+         rowOrd ASC`
     )
     .all();
 
-  // Semana actual (Lun..Dom), solo hasta el día transcurrido de la semana
+  // Semana actual (Lun..Dom)
   const weekRows = await db
     .prepare(
       `SELECT strftime('%w', occurred_at) AS dow, COALESCE(SUM(amount_eur), 0) AS total
@@ -157,7 +199,7 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
   const weekMap = new Map((weekRows.results || []).map((r) => [String(r.dow), Number(r.total) || 0]));
   const weekValues = dowOrder.map((d, i) => (i < elapsedWeekSlots ? weekMap.get(d.key) || 0 : null));
 
-  // Mes seleccionado (4 semanas en eje X; solo hasta semana actual si es el mes en curso)
+  // Mes seleccionado (4 semanas en eje X)
   const monthWeeksRows = await db
     .prepare(
       `SELECT
@@ -177,7 +219,7 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
     targetMonth === cur.monthStr ? Math.min(4, Math.floor((cur.dayOfMonth - 1) / 7) + 1) : 4;
   const monthValues = [1, 2, 3, 4].map((w) => (w <= maxWeekAllowed ? monthWeekMap.get(w) || 0 : null));
 
-  // Año seleccionado (12 meses en eje X; solo hasta mes actual si es el año en curso)
+  // Año seleccionado (12 meses en eje X)
   const yearRows = await db
     .prepare(
       `SELECT CAST(strftime('%m', occurred_at) AS INTEGER) AS m_num, COALESCE(SUM(amount_eur), 0) AS total
@@ -204,10 +246,10 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
     .all();
   const allResults = allYearsRows.results || [];
 
-  // Lavadoras y secadoras
+  // Lavadoras y secadoras activas
   const laundryMachines = await getLaundryMachines(db);
 
-  // Vending machines (incluye aquellas sin categorías ni productos)
+  // Vending machines activas
   const vendingRows = await db
     .prepare(
       `SELECT id, name, conn_type, conn_status, iccid, imei, apn
@@ -281,6 +323,7 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
       fullLabel: m.fullLabel,
       displayName: formatMachineDisplayName(m, idx),
       type: m.type,
+      isRetired: Number(m.isRetired) === 1,
       amount: Number(m.amount) || 0
     })),
     periods: {
@@ -332,14 +375,15 @@ export default {
         const reportRows = await env.DB.prepare(
           `SELECT
              COALESCE(m.id, s.machine_id) AS machine_id,
-             COALESCE(m.name, s.machine_name, s.machine_id) AS machine_name,
-             COALESCE(m.machine_type, s.machine_type, CASE WHEN s.category_type = 'vending' THEN 'Vending' ELSE 'Lavandería' END) AS machine_type,
-             COALESCE(m.conn_status, 'Eliminada') AS conn_status,
+             COALESCE(m.name, MAX(s.machine_name), s.machine_id) AS machine_name,
+             COALESCE(m.machine_type, MAX(s.machine_type), CASE WHEN MAX(s.category_type) = 'vending' THEN 'Vending' ELSE 'Lavandería' END) AS machine_type,
+             CASE WHEN m.id IS NULL THEN 'Retirada' ELSE 'Activa' END AS lifecycle_status,
+             COALESCE(m.conn_status, 'Retirada') AS conn_status,
              COUNT(s.id) AS total_operations,
              COALESCE(SUM(s.amount_eur), 0) AS total_eur
            FROM sales_events s
            LEFT JOIN machines m ON m.id = s.machine_id
-           GROUP BY COALESCE(m.id, s.machine_id)
+           GROUP BY COALESCE(m.id, s.machine_id, s.machine_name)
 
            UNION ALL
 
@@ -347,6 +391,7 @@ export default {
              m.id AS machine_id,
              m.name AS machine_name,
              m.machine_type,
+             'Activa' AS lifecycle_status,
              m.conn_status,
              0 AS total_operations,
              0.00 AS total_eur
@@ -356,11 +401,11 @@ export default {
 
         const rows = reportRows.results || [];
         if (format === "csv") {
-          const header = "machine_id,machine_name,machine_type,conn_status,total_operations,total_eur\n";
+          const header = "machine_id,machine_name,machine_type,lifecycle_status,conn_status,total_operations,total_eur\n";
           const body = rows
             .map(
               (r) =>
-                `"${r.machine_id}","${String(r.machine_name).replace(/"/g, '""')}","${r.machine_type}","${r.conn_status}",${r.total_operations},${Number(r.total_eur).toFixed(2)}`
+                `"${r.machine_id}","${String(r.machine_name).replace(/"/g, '""')}","${r.machine_type}","${r.lifecycle_status}","${r.conn_status}",${r.total_operations},${Number(r.total_eur).toFixed(2)}`
             )
             .join("\n");
           return new Response(header + body, {
@@ -433,7 +478,6 @@ export default {
 
       if (laundryMatch && request.method === "DELETE") {
         const machineId = decodeURIComponent(laundryMatch[1]);
-        // Solo se elimina la máquina; sales_events permanece intacta
         await env.DB.prepare(
           `DELETE FROM machines WHERE id = ? AND machine_type IN ('Lavadora', 'Secadora')`
         )
@@ -522,7 +566,6 @@ export default {
 
       if (vendingMatch && request.method === "DELETE") {
         const vendingId = decodeURIComponent(vendingMatch[1]);
-        // Se eliminan sus productos, categorías y la máquina vending, pero NO sales_events
         await env.DB.batch([
           env.DB.prepare(`DELETE FROM vending_products WHERE vending_id = ?`).bind(vendingId),
           env.DB.prepare(`DELETE FROM vending_categories WHERE vending_id = ?`).bind(vendingId),
