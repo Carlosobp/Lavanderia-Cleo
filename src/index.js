@@ -8,7 +8,6 @@ function jsonResponse(data, status = 200) {
   });
 }
 
-
 function getCurrentYearMonthUTC() {
   const now = new Date();
   const y = now.getUTCFullYear();
@@ -19,6 +18,22 @@ function getCurrentYearMonthUTC() {
     monthIndex: now.getUTCMonth(),
     dayOfMonth: now.getUTCDate()
   };
+}
+
+function formatMachineDisplayName(row, fallbackIndex) {
+  const type = row.type || "";
+  const rawNum =
+    String(row.numText || "").match(/\d+/)?.[0] ||
+    String(row.fullLabel || "").match(/\d+/)?.[0] ||
+    String(fallbackIndex + 1);
+
+  if (type === "Lavadora") {
+    return `Lavadora ${rawNum}`;
+  }
+  if (type === "Secadora") {
+    return `Secadora ${rawNum}`;
+  }
+  return (row.fullLabel && String(row.fullLabel).trim()) || `Vending ${rawNum}`;
 }
 
 async function buildDashboardPayload(db, requestedMonth, requestedYear) {
@@ -195,10 +210,11 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
       laundry: Number(todayRow?.laundry) || 0,
       vending: Number(todayRow?.vending) || 0
     },
-    monthlyMachineSales: (monthlyRows.results || []).map((m) => ({
+    monthlyMachineSales: (monthlyRows.results || []).map((m, idx) => ({
       id: m.id,
       numText: m.numText,
       fullLabel: m.fullLabel,
+      displayName: formatMachineDisplayName(m, idx),
       type: m.type,
       amount: Number(m.amount) || 0
     })),
