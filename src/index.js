@@ -103,7 +103,7 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
   const targetMonth = /^\d{4}-\d{2}$/.test(requestedMonth || "") ? requestedMonth : cur.monthStr;
   const targetYear = /^\d{4}$/.test(requestedYear || "") ? Number(requestedYear) : cur.year;
 
-  // Ventas del día actual (incluye ventas de máquinas eliminadas)
+  // Ventas del día actual (siempre desde sales_events, sin depender de que exista la máquina)
   const todayRow = await db
     .prepare(
       `SELECT
@@ -193,7 +193,7 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
   const maxMonthAllowed = targetYear === cur.year ? cur.monthIndex + 1 : 12;
   const yearValues = monthNames.map((_, idx) => (idx + 1 <= maxMonthAllowed ? yearMap.get(idx + 1) || 0 : null));
 
-  // Histórico desde el inicio (incluye ventas de máquinas eliminadas)
+  // Histórico desde el inicio
   const allYearsRows = await db
     .prepare(
       `SELECT strftime('%Y', occurred_at) AS yr, COALESCE(SUM(amount_eur), 0) AS total
@@ -329,12 +329,11 @@ export default {
 
       if (pathname === "/api/reports" && request.method === "GET") {
         const format = url.searchParams.get("format") || "json";
-        // Incluye todas las ventas históricas en sales_events aunque la máquina haya sido eliminada
         const reportRows = await env.DB.prepare(
           `SELECT
              COALESCE(m.id, s.machine_id) AS machine_id,
-             COALESCE(m.name, s.machine_id) AS machine_name,
-             COALESCE(m.machine_type, CASE WHEN s.category_type = 'vending' THEN 'Vending' ELSE 'Lavandería' END) AS machine_type,
+             COALESCE(m.name, s.machine_name, s.machine_id) AS machine_name,
+             COALESCE(m.machine_type, s.machine_type, CASE WHEN s.category_type = 'vending' THEN 'Vending' ELSE 'Lavandería' END) AS machine_type,
              COALESCE(m.conn_status, 'Eliminada') AS conn_status,
              COUNT(s.id) AS total_operations,
              COALESCE(SUM(s.amount_eur), 0) AS total_eur
@@ -434,7 +433,7 @@ export default {
 
       if (laundryMatch && request.method === "DELETE") {
         const machineId = decodeURIComponent(laundryMatch[1]);
-        // Solo se elimina la máquina; sales_events se conserva intacta
+        // Solo se elimina la máquina; sales_events permanece intacta
         await env.DB.prepare(
           `DELETE FROM machines WHERE id = ? AND machine_type IN ('Lavadora', 'Secadora')`
         )
