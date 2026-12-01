@@ -11,7 +11,7 @@
     {
       "binding": "DB",
       "database_name": "lavanderia-cleo-db",
-      "database_id": "PEGA_AQUI_EL_UUID_DE_TU_BASE_D1"
+      "database_id": "a503ed1f-c895-4f9b-a5db-f1da788fbd2a"
     }
   ]
 }
