@@ -330,11 +330,12 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Ventas del mes por máquina</h2>
-            <p class="panel-desc">Total mensual en € desde D1</p>
+            <p class="panel-desc">Capacidad activa y máquinas retiradas con ventas del mes</p>
             <div class="legend-mini">
               <span><i class="dot" style="background:#0284c7;"></i>Lavadora</span>
               <span><i class="dot" style="background:#0ea5e9;"></i>Secadora</span>
               <span><i class="dot" style="background:#10b981;"></i>Vending</span>
+              <span><i class="dot" style="background:#94a3b8;"></i>Retirada</span>
             </div>
           </div>
           <button class="icon-btn" id="addLaundryMachineBtn" type="button" title="Agregar lavadora o secadora">+</button>
@@ -425,7 +426,7 @@
           <input id="editLaundryName" type="text" required />
         </div>
         <div class="modal-actions full-width" style="justify-content: space-between;">
-          <button class="btn btn-danger-soft" id="openDeleteFromEditLaundryBtn" type="button">Eliminar máquina</button>
+          <button class="btn btn-danger-soft" id="openDeleteFromEditLaundryBtn" type="button">Retirar / eliminar máquina</button>
           <div style="display:inline-flex; gap:8px; flex-wrap:wrap;">
             <button class="btn" id="cancelEditLaundryBtn" type="button">Cancelar</button>
             <button class="btn btn-primary" type="submit">Guardar cambios</button>
@@ -437,11 +438,11 @@
 
   <div class="modal-backdrop" id="deleteLaundryModal">
     <div class="modal-card danger-border">
-      <div class="modal-title danger-title"><span>⚠️</span><span>Advertencia: eliminar máquina</span></div>
+      <div class="modal-title danger-title"><span>⚠️</span><span>Retirar máquina activa</span></div>
       <p class="modal-body" id="deleteLaundryMessage"></p>
       <div class="modal-actions">
         <button class="btn" id="cancelDeleteLaundryBtn" type="button">Cancelar</button>
-        <button class="btn btn-danger" id="confirmDeleteLaundryBtn" type="button">Eliminar máquina</button>
+        <button class="btn btn-danger" id="confirmDeleteLaundryBtn" type="button">Retirar máquina</button>
       </div>
     </div>
   </div>
@@ -487,11 +488,11 @@
 
   <div class="modal-backdrop" id="deleteVendingModal">
     <div class="modal-card danger-border">
-      <div class="modal-title danger-title"><span>⚠️</span><span>Advertencia: eliminar vending machine</span></div>
+      <div class="modal-title danger-title"><span>⚠️</span><span>Retirar vending machine</span></div>
       <p class="modal-body" id="deleteModalMessage"></p>
       <div class="modal-actions">
         <button class="btn" id="cancelDeleteVendingBtn" type="button">Cancelar</button>
-        <button class="btn btn-danger" id="confirmDeleteVendingBtn" type="button">Eliminar vending machine</button>
+        <button class="btn btn-danger" id="confirmDeleteVendingBtn" type="button">Retirar vending machine</button>
       </div>
     </div>
   </div>
@@ -654,16 +655,24 @@
       ctx.restore();
     }
 
-    function drawMachineBadgeIcon(ctx, type, x, y, size = 14) {
+    function drawMachineBadgeIcon(ctx, type, isRetired, x, y, size = 14) {
       ctx.save();
       ctx.translate(x, y);
-      const strokeColor = type === "Lavadora" ? "#0369a1" : type === "Secadora" ? "#0284c7" : "#047857";
-      const fillBg = isDarkMode
-        ? (type === "Lavadora" ? "#0c4a6e" : type === "Secadora" ? "#075985" : "#064e3b")
-        : (type === "Lavadora" ? "#e0f2fe" : type === "Secadora" ? "#f0f9ff" : "#d1fae5");
+      const strokeColor = isRetired
+        ? "#64748b"
+        : type === "Lavadora"
+          ? "#0369a1"
+          : type === "Secadora"
+            ? "#0284c7"
+            : "#047857";
+      const fillBg = isRetired
+        ? (isDarkMode ? "#1e293b" : "#f1f5f9")
+        : isDarkMode
+          ? (type === "Lavadora" ? "#0c4a6e" : type === "Secadora" ? "#075985" : "#064e3b")
+          : (type === "Lavadora" ? "#e0f2fe" : type === "Secadora" ? "#f0f9ff" : "#d1fae5");
 
       ctx.fillStyle = fillBg;
-      ctx.strokeStyle = isDarkMode ? "#7dd3fc" : strokeColor;
+      ctx.strokeStyle = isRetired ? "#94a3b8" : isDarkMode ? "#7dd3fc" : strokeColor;
       ctx.lineWidth = 1.25;
       drawRoundedRect(ctx, 0, 0, size, size, 3);
       ctx.fill();
@@ -673,7 +682,7 @@
         ctx.beginPath();
         ctx.arc(size / 2, size * 0.62, size * 0.23, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = isDarkMode ? "#7dd3fc" : strokeColor;
+        ctx.fillStyle = isRetired ? "#94a3b8" : isDarkMode ? "#7dd3fc" : strokeColor;
         ctx.fillRect(size * 0.22, size * 0.16, size * 0.14, size * 0.1);
         ctx.fillRect(size * 0.44, size * 0.16, size * 0.14, size * 0.1);
       } else if (type === "Secadora") {
@@ -714,18 +723,17 @@
         const nextTargets = [];
 
         ctx.save();
-        ctx.font = "700 11px system-ui, -apple-system, sans-serif";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = getCssVar("--chart-label") || "#0f172a";
 
         machines.forEach((machine, index) => {
-          const isLaundryOrDryer = machine.type === "Lavadora" || machine.type === "Secadora";
+          const isRetired = Boolean(machine.isRetired);
+          const isEditableLaundry = !isRetired && (machine.type === "Lavadora" || machine.type === "Secadora");
           const labelText = getMachineDisplayName(machine, index);
           const yCenter = yScale.getPixelForValue(index);
           const editX = yScale.left + 1;
           const editY = yCenter - editBoxSize / 2;
 
-          if (isLaundryOrDryer) {
+          if (isEditableLaundry) {
             ctx.fillStyle = isDarkMode ? "#1e293b" : "#f8fafc";
             ctx.strokeStyle = isDarkMode ? "#475569" : "#cbd5e1";
             ctx.lineWidth = 1;
@@ -744,9 +752,14 @@
 
           const iconX = editX + editBoxSize + 5;
           const iconY = yCenter - iconSize / 2;
-          drawMachineBadgeIcon(ctx, machine.type, iconX, iconY, iconSize);
+          drawMachineBadgeIcon(ctx, machine.type, isRetired, iconX, iconY, iconSize);
 
-          ctx.fillStyle = getCssVar("--chart-label") || "#0f172a";
+          ctx.font = isRetired
+            ? "italic 600 10.5px system-ui, -apple-system, sans-serif"
+            : "700 11px system-ui, -apple-system, sans-serif";
+          ctx.fillStyle = isRetired
+            ? (getCssVar("--text-muted") || "#64748b")
+            : (getCssVar("--chart-label") || "#0f172a");
           ctx.fillText(labelText, iconX + iconSize + 6, yCenter + 0.5);
         });
 
@@ -761,7 +774,13 @@
       const labels = state.monthlyMachineSales.map((m, idx) => getMachineDisplayName(m, idx));
       const values = state.monthlyMachineSales.map((m) => Number(m.amount.toFixed(2)));
       const colors = state.monthlyMachineSales.map((m) =>
-        m.type === "Lavadora" ? "#0284c7" : m.type === "Secadora" ? "#0ea5e9" : "#10b981"
+        m.isRetired
+          ? "#94a3b8"
+          : m.type === "Lavadora"
+            ? "#0284c7"
+            : m.type === "Secadora"
+              ? "#0ea5e9"
+              : "#10b981"
       );
 
       if (machineChart) {
@@ -800,7 +819,7 @@
               ticks: { callback: (val) => `${val} €` }
             },
             y: {
-              afterFit: (scale) => { scale.width = 156; },
+              afterFit: (scale) => { scale.width = 182; },
               grid: { display: false },
               ticks: { color: "transparent" }
             }
@@ -918,7 +937,7 @@
     function renderVendingInventory() {
       const container = document.getElementById("vendingSectionsContainer");
       if (!state.vendings.length) {
-        container.innerHTML = `<div class="vending-subsection"><p class="inv-price">No hay vending machines en D1. Pulsa <strong>+</strong> para crear una.</p></div>`;
+        container.innerHTML = `<div class="vending-subsection"><p class="inv-price">No hay vending machines activas en D1. Pulsa <strong>+</strong> para crear una.</p></div>`;
         return;
       }
 
@@ -987,7 +1006,7 @@
                   <div class="sim-field full-width"><label>APN</label><input id="v-apn-${vending.id}" type="text" value="${escapeHtml(sim.apn)}" /></div>
                 </div>
                 <div class="product-edit-actions">
-                  <button class="btn btn-danger-soft mini-btn" type="button" onclick="openDeleteVendingModal('${vending.id}')">Eliminar</button>
+                  <button class="btn btn-danger-soft mini-btn" type="button" onclick="openDeleteVendingModal('${vending.id}')">Retirar</button>
                   <div class="edit-save-group">
                     <button class="btn mini-btn" type="button" onclick="cancelEditVending()">Cancelar</button>
                     <button class="btn btn-primary mini-btn" type="button" onclick="saveEditVending('${vending.id}')">Guardar</button>
@@ -1107,7 +1126,7 @@
     });
 
     function openEditLaundryModal(id) {
-      const m = (state.monthlyMachineSales || []).find((x) => x.id === id);
+      const m = (state.monthlyMachineSales || []).find((x) => x.id === id && !x.isRetired);
       if (!m) return;
       editingLaundryMachineId = id;
       document.getElementById("editLaundryName").value = getMachineDisplayName(m);
@@ -1138,7 +1157,7 @@
       pendingDeleteLaundryId = editingLaundryMachineId;
       document.getElementById("editLaundryModal").classList.remove("open");
       document.getElementById("deleteLaundryMessage").innerHTML =
-        `Estás a punto de eliminar <strong>«${escapeHtml(getMachineDisplayName(m))}»</strong> de D1. Sus datos de ventas se conservarán intactos.`;
+        `Vas a retirar <strong>«${escapeHtml(getMachineDisplayName(m))}»</strong> de la capacidad activa. Sus ventas históricas son inmutables y seguirán visibles en los reportes y totales.`;
       document.getElementById("deleteLaundryModal").classList.add("open");
     });
 
@@ -1182,7 +1201,8 @@
       const v = state.vendings.find((x) => x.id === id);
       if (!v) return;
       pendingDeleteVendingId = id;
-      document.getElementById("deleteModalMessage").innerHTML = `Estás a punto de eliminar <strong>«${escapeHtml(v.name)}»</strong> y su inventario de D1. Sus datos de ventas se conservarán intactos.`;
+      document.getElementById("deleteModalMessage").innerHTML =
+        `Vas a retirar <strong>«${escapeHtml(v.name)}»</strong> y su inventario de la capacidad activa. Sus ventas históricas son inmutables y seguirán visibles en los reportes y totales.`;
       document.getElementById("deleteVendingModal").classList.add("open");
     }
 
