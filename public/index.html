@@ -166,12 +166,59 @@
       min-width: 0; min-height: 410px;
     }
     .panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .panel-header-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .panel-title { font-size: 1.04rem; font-weight: 700; }
     .panel-desc { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
     .legend-mini { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.75rem; color: var(--text-muted); margin-top: 6px; }
     .legend-mini span { display: inline-flex; align-items: center; gap: 5px; }
     .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-    .chart-box { position: relative; flex: 1 1 auto; min-height: 310px; height: 330px; width: 100%; }
+    .chart-box { position: relative; flex: 1 1 auto; min-height: 290px; height: 310px; width: 100%; }
+
+    .laundry-manage-box {
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .laundry-manage-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .laundry-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 112px;
+      overflow-y: auto;
+    }
+    .laundry-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .laundry-del-btn {
+      border: none;
+      background: transparent;
+      color: var(--warn-text);
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
+      font-size: 0.85rem;
+    }
+    .laundry-del-btn:hover { opacity: 0.75; }
 
     .period-switcher {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -337,8 +384,16 @@
               <span><i class="dot" style="background:#10b981;"></i>Vending</span>
             </div>
           </div>
+          <div class="panel-header-actions">
+            <button class="icon-btn" id="addWasherBtn" type="button" title="Agregar lavadora">+ Lavadora</button>
+            <button class="icon-btn" id="addDryerBtn" type="button" title="Agregar secadora">+ Secadora</button>
+          </div>
         </div>
         <div class="chart-box"><canvas id="monthlyByMachineChart"></canvas></div>
+        <div class="laundry-manage-box">
+          <div class="laundry-manage-title">Lavadoras y secadoras registradas</div>
+          <div class="laundry-chips" id="laundryMachinesList"></div>
+        </div>
       </section>
 
       <section class="panel">
@@ -383,6 +438,48 @@
   </div>
 
   <div class="wifi-tooltip" id="wifiTooltip" role="tooltip"></div>
+
+  <div class="modal-backdrop" id="addLaundryModal">
+    <div class="modal-card">
+      <div class="modal-title"><span>🧺</span><span>Nueva Lavadora / Secadora</span></div>
+      <form id="addLaundryForm" class="sim-grid">
+        <div class="sim-field">
+          <label for="newLaundryType">Tipo de máquina</label>
+          <select id="newLaundryType">
+            <option value="Lavadora" selected>Lavadora</option>
+            <option value="Secadora">Secadora</option>
+          </select>
+        </div>
+        <div class="sim-field">
+          <label for="newLaundryStatus">Estado</label>
+          <select id="newLaundryStatus">
+            <option value="En línea" selected>En línea</option>
+            <option value="Fuera de línea">Fuera de línea</option>
+            <option value="Error de conexión">Error de conexión</option>
+          </select>
+        </div>
+        <div class="sim-field full-width">
+          <label for="newLaundryName">Nombre visible</label>
+          <input id="newLaundryName" type="text" required />
+        </div>
+        <div class="modal-actions full-width">
+          <button class="btn" id="cancelAddLaundryBtn" type="button">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Guardar en D1</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="deleteLaundryModal">
+    <div class="modal-card danger-border">
+      <div class="modal-title danger-title"><span>⚠️</span><span>Advertencia: eliminar máquina</span></div>
+      <p class="modal-body" id="deleteLaundryMessage"></p>
+      <div class="modal-actions">
+        <button class="btn" id="cancelDeleteLaundryBtn" type="button">Cancelar</button>
+        <button class="btn btn-danger" id="confirmDeleteLaundryBtn" type="button">Eliminar permanentemente</button>
+      </div>
+    </div>
+  </div>
 
   <div class="modal-backdrop" id="addVendingModal">
     <div class="modal-card">
@@ -449,6 +546,7 @@
         year: { title: "Acumulado — Año", labels: ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"], values: [] },
         all: { title: "Acumulado — Desde el inicio", labels: [], values: [] }
       },
+      laundryMachines: [],
       vendings: []
     };
 
@@ -461,6 +559,7 @@
     let editingCategoryKey = null;
     let editingProductKey = null;
     let pendingDeleteVendingId = null;
+    let pendingDeleteLaundryId = null;
     let isDarkMode = localStorage.getItem(THEME_KEY) === "dark";
 
     const MONTH_NAMES_ES = [
@@ -696,6 +795,26 @@
         },
         plugins: [machineAxisIconPlugin]
       });
+    }
+
+    function renderLaundryMachinesList() {
+      const box = document.getElementById("laundryMachinesList");
+      const list = state.laundryMachines || [];
+      if (!list.length) {
+        box.innerHTML = `<span class="inv-price">Sin lavadoras ni secadoras registradas en D1.</span>`;
+        return;
+      }
+
+      box.innerHTML = list
+        .map(
+          (m) => `
+          <span class="laundry-chip">
+            <span>${escapeHtml(m.name)}</span>
+            <button class="laundry-del-btn" type="button" title="Eliminar ${escapeHtml(m.name)}" onclick="openDeleteLaundryModal('${m.id}')">×</button>
+          </span>
+        `
+        )
+        .join("");
     }
 
     function updatePeriodTitleAndNav() {
@@ -940,9 +1059,69 @@
     function renderAll() {
       renderDailySales();
       renderMachineChart();
+      renderLaundryMachinesList();
       renderTimelineChart();
       renderVendingInventory();
     }
+
+    function openAddLaundryModal(defaultType = "Lavadora") {
+      const sameTypeCount = (state.laundryMachines || []).filter((m) => m.type === defaultType).length + 1;
+      document.getElementById("newLaundryType").value = defaultType;
+      document.getElementById("newLaundryName").value = `${defaultType} ${sameTypeCount}`;
+      document.getElementById("newLaundryStatus").value = "En línea";
+      document.getElementById("addLaundryModal").classList.add("open");
+    }
+
+    document.getElementById("addWasherBtn").addEventListener("click", () => openAddLaundryModal("Lavadora"));
+    document.getElementById("addDryerBtn").addEventListener("click", () => openAddLaundryModal("Secadora"));
+
+    document.getElementById("newLaundryType").addEventListener("change", (e) => {
+      const chosenType = e.target.value;
+      const sameTypeCount = (state.laundryMachines || []).filter((m) => m.type === chosenType).length + 1;
+      document.getElementById("newLaundryName").value = `${chosenType} ${sameTypeCount}`;
+    });
+
+    document.getElementById("cancelAddLaundryBtn").addEventListener("click", () => {
+      document.getElementById("addLaundryModal").classList.remove("open");
+    });
+
+    document.getElementById("addLaundryForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await apiCall("/api/laundry-machines", {
+        method: "POST",
+        body: JSON.stringify({
+          type: document.getElementById("newLaundryType").value,
+          name: document.getElementById("newLaundryName").value.trim(),
+          connStatus: document.getElementById("newLaundryStatus").value
+        })
+      });
+      document.getElementById("addLaundryModal").classList.remove("open");
+      await loadDashboardFromD1();
+    });
+
+    function openDeleteLaundryModal(id) {
+      const m = (state.laundryMachines || []).find((x) => x.id === id);
+      if (!m) return;
+      pendingDeleteLaundryId = id;
+      document.getElementById("deleteLaundryMessage").innerHTML =
+        `Estás a punto de eliminar <strong>«${escapeHtml(m.name)}»</strong> y su historial de ventas en D1. Este cambio es permanente.`;
+      document.getElementById("deleteLaundryModal").classList.add("open");
+    }
+
+    document.getElementById("cancelDeleteLaundryBtn").addEventListener("click", () => {
+      pendingDeleteLaundryId = null;
+      document.getElementById("deleteLaundryModal").classList.remove("open");
+    });
+
+    document.getElementById("confirmDeleteLaundryBtn").addEventListener("click", async () => {
+      if (!pendingDeleteLaundryId) return;
+      await apiCall(`/api/laundry-machines/${encodeURIComponent(pendingDeleteLaundryId)}`, {
+        method: "DELETE"
+      });
+      pendingDeleteLaundryId = null;
+      document.getElementById("deleteLaundryModal").classList.remove("open");
+      await loadDashboardFromD1();
+    });
 
     function startEditVending(id) { editingVendingId = id; renderVendingInventory(); }
     function cancelEditVending() { editingVendingId = null; renderVendingInventory(); }
