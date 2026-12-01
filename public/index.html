@@ -610,6 +610,14 @@
       ctx.restore();
     }
 
+    function getMachineDisplayName(machine, idx = 0) {
+      if (machine?.displayName) return machine.displayName;
+      const num = String(machine?.numText || "").match(/\d+/)?.[0] || String(idx + 1);
+      if (machine?.type === "Lavadora") return `Lavadora ${num}`;
+      if (machine?.type === "Secadora") return `Secadora ${num}`;
+      return machine?.fullLabel || machine?.numText || `Máquina ${idx + 1}`;
+    }
+
     const machineAxisIconPlugin = {
       id: "machineAxisIconPlugin",
       afterDraw(chart) {
@@ -618,7 +626,6 @@
         const ctx = chart.ctx;
         const machines = state.monthlyMachineSales || [];
         const iconSize = 14;
-        const axisWidth = 56;
 
         ctx.save();
         ctx.font = "700 11px system-ui, -apple-system, sans-serif";
@@ -626,11 +633,12 @@
         ctx.fillStyle = getCssVar("--chart-label") || "#0f172a";
 
         machines.forEach((machine, index) => {
+          const labelText = getMachineDisplayName(machine, index);
           const yCenter = yScale.getPixelForValue(index);
-          const iconX = yScale.right - axisWidth + 2;
+          const iconX = yScale.left + 2;
           const iconY = yCenter - iconSize / 2;
           drawMachineBadgeIcon(ctx, machine.type, iconX, iconY, iconSize);
-          ctx.fillText(machine.numText, iconX + iconSize + 4, yCenter + 0.5);
+          ctx.fillText(labelText, iconX + iconSize + 6, yCenter + 0.5);
         });
         ctx.restore();
       }
@@ -638,7 +646,7 @@
 
     function renderMachineChart() {
       const ctx = document.getElementById("monthlyByMachineChart").getContext("2d");
-      const labels = state.monthlyMachineSales.map((m) => m.numText);
+      const labels = state.monthlyMachineSales.map((m, idx) => getMachineDisplayName(m, idx));
       const values = state.monthlyMachineSales.map((m) => Number(m.amount.toFixed(2)));
       const colors = state.monthlyMachineSales.map((m) =>
         m.type === "Lavadora" ? "#0284c7" : m.type === "Secadora" ? "#0ea5e9" : "#10b981"
@@ -664,7 +672,11 @@
             legend: { display: false },
             tooltip: {
               callbacks: {
-                title: (items) => state.monthlyMachineSales[items[0]?.dataIndex ?? 0]?.fullLabel || "",
+                title: (items) => {
+                  const idx = items[0]?.dataIndex ?? 0;
+                  const m = state.monthlyMachineSales[idx];
+                  return getMachineDisplayName(m, idx);
+                },
                 label: (c) => ` ${formatEUR(c.parsed.x)}`
               }
             }
@@ -676,7 +688,7 @@
               ticks: { callback: (val) => `${val} €` }
             },
             y: {
-              afterFit: (scale) => { scale.width = 56; },
+              afterFit: (scale) => { scale.width = 135; },
               grid: { display: false },
               ticks: { color: "transparent" }
             }
