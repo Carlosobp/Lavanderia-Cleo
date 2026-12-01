@@ -8,6 +8,7 @@ function jsonResponse(data, status = 200) {
   });
 }
 
+
 function getCurrentYearMonthUTC() {
   const now = new Date();
   const y = now.getUTCFullYear();
