@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lavanderia-cleo",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lavanderia-cleo-db",
+      "database_id": "PEGA_AQUI_EL_UUID_DE_TU_BASE_D1"
+    }
+  ]
+}
