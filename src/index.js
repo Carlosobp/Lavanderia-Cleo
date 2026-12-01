@@ -114,7 +114,7 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
     )
     .first();
 
-  // Ventas del mes en curso por máquina: activas + retiradas con ventas este mes
+  // Ventas del mes en curso por máquina: activas (Lavadora -> Secadora -> Vending) y luego retiradas al final
   const monthlyRows = await db
     .prepare(
       `SELECT
@@ -162,12 +162,12 @@ async function buildDashboardPayload(db, requestedMonth, requestedYear) {
          GROUP BY COALESCE(s.machine_id, s.machine_name)
        ) combined
        ORDER BY
+         isRetired ASC,
          CASE type
            WHEN 'Lavadora' THEN 1
            WHEN 'Secadora' THEN 2
            ELSE 3
          END ASC,
-         isRetired ASC,
          sortOrder ASC,
          createdAt ASC,
          rowOrd ASC`
