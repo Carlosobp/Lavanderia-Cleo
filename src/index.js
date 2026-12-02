@@ -1,5 +1,19 @@
-const MAX_SUBSECTIONS = 4;
-const MAX_PRODUCTS_PER_VENDING = 60;
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const { pathname, searchParams } = url;
+
+    if (pathname === "/api/dashboard" && request.method === "GET") {
+      return handleDashboard(env);
+    }
+
+    if (pathname === "/api/reports" && request.method === "GET") {
+      return handleReports(searchParams, env);
+    }
+
+    return new Response("Not Found", { status: 404 });
+  }
+};
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -8,674 +22,328 @@ function jsonResponse(data, status = 200) {
   });
 }
 
-function getCurrentYearMonthUTC() {
-  const now = new Date();
-  const y = now.getUTCFullYear();
-  const m = String(now.getUTCMonth() + 1).padStart(2, "0");
-  return {
-    year: y,
-    monthStr: `${y}-${m}`,
-    monthIndex: now.getUTCMonth(),
-    dayOfMonth: now.getUTCDate()
+function csvCell(val) {
+  const s = String(val ?? "");
+  if (s.includes(",") || s.includes('"') || s.includes("\n")) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+async function handleDashboard(env) {
+  const db = env.DB;
+
+  // 1. Máquinas y totales históricos
+  const machinesRes = await db.prepare(`
+    SELECT
+      m.machine_id,
+      m.machine_name,
+      m.machine_type,
+      COALESCE(m.lifecycle_status, 'Activa') AS lifecycle_status,
+      COALESCE(m.conn_status, 'En línea') AS conn_status,
+      COUNT(s.id) AS total_operations,
+      ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS total_eur
+    FROM machines m
+    LEFT JOIN sales_events s ON s.machine_id = m.machine_id
+    GROUP BY m.machine_id, m.machine_name, m.machine_type, m.lifecycle_status, m.conn_status
+    ORDER BY
+      CASE WHEN COALESCE(m.lifecycle_status, 'Activa') = 'Retirada' THEN 1 ELSE 0 END,
+      CASE m.machine_type
+        WHEN 'Lavadora' THEN 1
+        WHEN 'Secadora' THEN 2
+        WHEN 'Vending' THEN 3
+        ELSE 4
+      END,
+      m.machine_id ASC
+  `).all();
+
+  const machines = machinesRes.results || [];
+  const totalHistoricalEur = Math.round(
+    machines.reduce((acc, r) => acc + Number(r.total_eur || 0), 0) * 100
+  ) / 100;
+
+  // 2. Ventas del mes actual por máquina
+  const monthRes = await db.prepare(`
+    SELECT
+      m.machine_id,
+      m.machine_name,
+      m.machine_type,
+      COALESCE(m.lifecycle_status, 'Activa') AS lifecycle_status,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y-%m', s.occurred_at) = strftime('%Y-%m', 'now') THEN s.amount_eur ELSE 0 END), 0), 2) AS month_eur
+    FROM machines m
+    LEFT JOIN sales_events s ON s.machine_id = m.machine_id
+    GROUP BY m.machine_id, m.machine_name, m.machine_type, m.lifecycle_status
+    ORDER BY
+      CASE WHEN COALESCE(m.lifecycle_status, 'Activa') = 'Retirada' THEN 1 ELSE 0 END,
+      CASE m.machine_type
+        WHEN 'Lavadora' THEN 1
+        WHEN 'Secadora' THEN 2
+        WHEN 'Vending' THEN 3
+        ELSE 4
+      END,
+      m.machine_id ASC
+  `).all();
+
+  // 3. Ventas de hoy (o último día con ventas si no hay hoy en UTC)
+  const todayRes = await db.prepare(`
+    SELECT
+      m.machine_type,
+      ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS day_eur
+    FROM sales_events s
+    JOIN machines m ON m.machine_id = s.machine_id
+    WHERE date(s.occurred_at) = date('now')
+    GROUP BY m.machine_type
+  `).all();
+
+  let laundryAndDryers = 0;
+  let vendingToday = 0;
+  for (const row of todayRes.results || []) {
+    const amt = Number(row.day_eur || 0);
+    if (row.machine_type === "Vending") vendingToday += amt;
+    else laundryAndDryers += amt;
+  }
+  laundryAndDryers = Math.round(laundryAndDryers * 100) / 100;
+  vendingToday = Math.round(vendingToday * 100) / 100;
+  const todayTotal = Math.round((laundryAndDryers + vendingToday) * 100) / 100;
+
+  // 4. Series temporales (semana, mes, año, desde el inicio)
+  const allSeriesRes = await db.prepare(`
+    SELECT
+      strftime('%Y', occurred_at) AS label,
+      ROUND(SUM(amount_eur), 2) AS value
+    FROM sales_events
+    GROUP BY strftime('%Y', occurred_at)
+    ORDER BY label ASC
+  `).all();
+
+  const yearSeriesRes = await db.prepare(`
+    SELECT
+      strftime('%m', occurred_at) AS month_num,
+      ROUND(SUM(amount_eur), 2) AS value
+    FROM sales_events
+    WHERE strftime('%Y', occurred_at) = '2026'
+    GROUP BY strftime('%m', occurred_at)
+    ORDER BY month_num ASC
+  `).all();
+
+  const monthNames = {
+    "01": "Ene", "02": "Feb", "03": "Mar", "04": "Abr",
+    "05": "May", "06": "Jun", "07": "Jul", "08": "Ago",
+    "09": "Sep", "10": "Oct", "11": "Nov", "12": "Dic"
   };
-}
 
-function formatMachineDisplayName(row, fallbackIndex) {
-  const type = row.type || "";
-  const rawNum =
-    String(row.numText || "").match(/\d+/)?.[0] ||
-    String(row.fullLabel || "").match(/\d+/)?.[0] ||
-    String(fallbackIndex + 1);
+  const yearPoints = (yearSeriesRes.results || []).map((r) => ({
+    label: monthNames[r.month_num] || r.month_num,
+    value: Number(r.value || 0)
+  }));
 
-  const baseName =
-    row.fullLabel && String(row.fullLabel).trim()
-      ? String(row.fullLabel).trim()
-      : type === "Lavadora"
-        ? `Lavadora ${rawNum}`
-        : type === "Secadora"
-          ? `Secadora ${rawNum}`
-          : `Vending ${rawNum}`;
+  const monthDaysRes = await db.prepare(`
+    SELECT
+      strftime('%d', occurred_at) AS label,
+      ROUND(SUM(amount_eur), 2) AS value
+    FROM sales_events
+    WHERE strftime('%Y-%m', occurred_at) = strftime('%Y-%m', 'now')
+    GROUP BY strftime('%d', occurred_at)
+    ORDER BY label ASC
+  `).all();
 
-  return Number(row.isRetired) === 1 ? `${baseName} (Retirada)` : baseName;
-}
+  const weekDaysRes = await db.prepare(`
+    SELECT
+      date(occurred_at) AS label,
+      ROUND(SUM(amount_eur), 2) AS value
+    FROM sales_events
+    WHERE date(occurred_at) >= date('now', '-6 days')
+    GROUP BY date(occurred_at)
+    ORDER BY label ASC
+  `).all();
 
-function getGroupBounds(machineType) {
-  if (machineType === "Lavadora") return { min: 1000, max: 1999, base: 1000 };
-  if (machineType === "Secadora") return { min: 2000, max: 2999, base: 2000 };
-  return { min: 3000, max: 3999, base: 3000 };
-}
+  // 5. Inventario vending (si existe tabla vending_inventory)
+  let vending = [];
+  try {
+    const invRes = await db.prepare(`
+      SELECT
+        m.machine_id,
+        m.machine_name,
+        COALESCE(m.conn_status, 'En línea') AS conn_status,
+        v.product_name,
+        v.price_eur,
+        v.stock,
+        v.min_stock
+      FROM machines m
+      LEFT JOIN vending_inventory v ON v.machine_id = m.machine_id
+      WHERE m.machine_type = 'Vending'
+      ORDER BY m.machine_id ASC, v.id ASC
+    `).all();
 
-async function getNextGroupSortOrder(db, machineType) {
-  const bounds = getGroupBounds(machineType);
-  const row = await db
-    .prepare(
-      `SELECT COALESCE(MAX(sort_order), ?) AS maxOrder
-       FROM machines
-       WHERE machine_type = ?
-         AND sort_order >= ?
-         AND sort_order <= ?`
-    )
-    .bind(bounds.base, machineType, bounds.min, bounds.max)
-    .first();
+    const map = new Map();
+    for (const r of invRes.results || []) {
+      if (!map.has(r.machine_id)) {
+        map.set(r.machine_id, {
+          machine_id: r.machine_id,
+          machine_name: r.machine_name,
+          conn_status: r.conn_status,
+          items: []
+        });
+      }
+      if (r.product_name) {
+        map.get(r.machine_id).items.push({
+          product_name: r.product_name,
+          price_eur: Number(r.price_eur || 0),
+          stock: Number(r.stock || 0),
+          min_stock: Number(r.min_stock || 0)
+        });
+      }
+    }
+    vending = Array.from(map.values());
+  } catch (_) {
+    vending = [];
+  }
 
-  return (Number(row?.maxOrder) || bounds.base) + 1;
-}
-
-const MACHINE_GROUP_ORDER_SQL = `
-  CASE m.machine_type
-    WHEN 'Lavadora' THEN 1
-    WHEN 'Secadora' THEN 2
-    ELSE 3
-  END ASC,
-  m.sort_order ASC,
-  m.created_at ASC,
-  m.rowid ASC
-`;
-
-async function getLaundryMachines(db) {
-  const rows = await db
-    .prepare(
-      `SELECT id, num_text AS numText, name, machine_type AS type, conn_status AS connStatus, sort_order AS sortOrder
-       FROM machines m
-       WHERE machine_type IN ('Lavadora', 'Secadora')
-       ORDER BY ${MACHINE_GROUP_ORDER_SQL}`
-    )
-    .all();
-
-  return (rows.results || []).map((m, idx) => {
-    const rawNum =
-      String(m.numText || "").match(/\d+/)?.[0] ||
-      String(m.name || "").match(/\d+/)?.[0] ||
-      String(idx + 1);
-    return {
-      id: m.id,
-      numText: m.numText || (m.type === "Lavadora" ? `L#${rawNum}` : `S#${rawNum}`),
-      name: m.name || `${m.type} ${rawNum}`,
-      type: m.type,
-      connStatus: m.connStatus || "En línea",
-      sortOrder: Number(m.sortOrder) || idx + 1
-    };
+  return jsonResponse({
+    today: { total: todayTotal, laundryAndDryers, vending: vendingToday },
+    totalHistoricalEur,
+    monthlyByMachine: monthRes.results || [],
+    series: {
+      week: weekDaysRes.results || [],
+      month: monthDaysRes.results || [],
+      year: yearPoints,
+      all: allSeriesRes.results || []
+    },
+    vending
   });
 }
 
-async function buildDashboardPayload(db, requestedMonth, requestedYear) {
-  const cur = getCurrentYearMonthUTC();
-  const targetMonth = /^\d{4}-\d{2}$/.test(requestedMonth || "") ? requestedMonth : cur.monthStr;
-  const targetYear = /^\d{4}$/.test(requestedYear || "") ? Number(requestedYear) : cur.year;
+async function handleReports(searchParams, env) {
+  const db = env.DB;
+  const mode = (searchParams.get("mode") || "total").toLowerCase();
+  const year = searchParams.get("year") || "2026";
+  const month = searchParams.get("month") || "12";
 
-  // Ventas del día actual (activas + retiradas)
-  const todayRow = await db
-    .prepare(
-      `SELECT
-         COALESCE(SUM(CASE WHEN category_type = 'lavanderia' THEN amount_eur ELSE 0 END), 0) AS laundry,
-         COALESCE(SUM(CASE WHEN category_type = 'vending' THEN amount_eur ELSE 0 END), 0) AS vending
-       FROM sales_events
-       WHERE date(occurred_at) = date('now')`
-    )
-    .first();
+  if (mode === "month") {
+    const ym = `${year}-${String(month).padStart(2, "0")}`;
+    const res = await db.prepare(`
+      SELECT
+        m.machine_name,
+        m.machine_type,
+        COALESCE(m.conn_status, 'En línea') AS conn_status,
+        COUNT(s.id) AS total_operations,
+        ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS total_eur
+      FROM machines m
+      LEFT JOIN sales_events s
+        ON s.machine_id = m.machine_id
+       AND strftime('%Y-%m', s.occurred_at) = ?
+      GROUP BY m.machine_id, m.machine_name, m.machine_type, m.conn_status
+      ORDER BY m.machine_id ASC
+    `).bind(ym).all();
 
-  // Ventas del mes en curso por máquina: activas (Lavadora -> Secadora -> Vending) y luego retiradas al final
-  const monthlyRows = await db
-    .prepare(
-      `SELECT
-         id,
-         numText,
-         fullLabel,
-         type,
-         isRetired,
-         amount
-       FROM (
-         SELECT
-           m.id AS id,
-           m.num_text AS numText,
-           m.name AS fullLabel,
-           m.machine_type AS type,
-           0 AS isRetired,
-           m.sort_order AS sortOrder,
-           m.created_at AS createdAt,
-           m.rowid AS rowOrd,
-           COALESCE(SUM(s.amount_eur), 0) AS amount
-         FROM machines m
-         LEFT JOIN sales_events s
-           ON s.machine_id = m.id
-           AND strftime('%Y-%m', s.occurred_at) = strftime('%Y-%m', 'now')
-         GROUP BY m.id
+    const headers = ["machine_name", "machine_type", "conn_status", "total_operations", "total_eur"];
+    const lines = [headers.join(",")];
+    for (const r of res.results || []) {
+      lines.push([
+        csvCell(r.machine_name),
+        csvCell(r.machine_type),
+        csvCell(r.conn_status),
+        csvCell(r.total_operations),
+        csvCell(Number(r.total_eur || 0).toFixed(2))
+      ].join(","));
+    }
 
-         UNION ALL
+    return new Response(lines.join("\n"), {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="reporte-lavanderia-cleo-${ym}.csv"`
+      }
+    });
+  }
 
-         SELECT
-           COALESCE(s.machine_id, 'retired-' || COALESCE(s.machine_name, 'unknown')) AS id,
-           '' AS numText,
-           COALESCE(MAX(s.machine_name), s.machine_id, 'Máquina retirada') AS fullLabel,
-           COALESCE(
-             MAX(s.machine_type),
-             CASE WHEN MAX(s.category_type) = 'vending' THEN 'Vending' ELSE 'Lavadora' END
-           ) AS type,
-           1 AS isRetired,
-           999999 AS sortOrder,
-           MIN(s.occurred_at) AS createdAt,
-           MIN(s.rowid) AS rowOrd,
-           COALESCE(SUM(s.amount_eur), 0) AS amount
-         FROM sales_events s
-         WHERE strftime('%Y-%m', s.occurred_at) = strftime('%Y-%m', 'now')
-           AND (s.machine_id IS NULL OR NOT EXISTS (SELECT 1 FROM machines m WHERE m.id = s.machine_id))
-         GROUP BY COALESCE(s.machine_id, s.machine_name)
-       ) combined
-       ORDER BY
-         isRetired ASC,
-         CASE type
-           WHEN 'Lavadora' THEN 1
-           WHEN 'Secadora' THEN 2
-           ELSE 3
-         END ASC,
-         sortOrder ASC,
-         createdAt ASC,
-         rowOrd ASC`
-    )
-    .all();
+  if (mode === "year") {
+    const y = String(year);
+    const res = await db.prepare(`
+      SELECT
+        m.machine_name,
+        m.machine_type,
+        COALESCE(m.conn_status, 'En línea') AS conn_status,
+        COUNT(s.id) AS total_operations,
+        ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS total_eur
+      FROM machines m
+      LEFT JOIN sales_events s
+        ON s.machine_id = m.machine_id
+       AND strftime('%Y', s.occurred_at) = ?
+      GROUP BY m.machine_id, m.machine_name, m.machine_type, m.conn_status
+      ORDER BY m.machine_id ASC
+    `).bind(y).all();
 
-  // Semana actual (Lun..Dom)
-  const weekRows = await db
-    .prepare(
-      `SELECT strftime('%w', occurred_at) AS dow, COALESCE(SUM(amount_eur), 0) AS total
-       FROM sales_events
-       WHERE date(occurred_at) >= date('now', 'weekday 1', '-7 days')
-         AND date(occurred_at) <= date('now')
-       GROUP BY dow`
-    )
-    .all();
+    const headers = ["machine_name", "machine_type", "conn_status", "total_operations", "total_eur"];
+    const lines = [headers.join(",")];
+    for (const r of res.results || []) {
+      lines.push([
+        csvCell(r.machine_name),
+        csvCell(r.machine_type),
+        csvCell(r.conn_status),
+        csvCell(r.total_operations),
+        csvCell(Number(r.total_eur || 0).toFixed(2))
+      ].join(","));
+    }
 
-  const dowOrder = [
-    { key: "1", label: "Lun", idx: 0 },
-    { key: "2", label: "Mar", idx: 1 },
-    { key: "3", label: "Mié", idx: 2 },
-    { key: "4", label: "Jue", idx: 3 },
-    { key: "5", label: "Vie", idx: 4 },
-    { key: "6", label: "Sáb", idx: 5 },
-    { key: "0", label: "Dom", idx: 6 }
+    return new Response(lines.join("\n"), {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="reporte-lavanderia-cleo-${y}.csv"`
+      }
+    });
+  }
+
+  // Modo "total": ventas año por año (2020..2026) + total
+  const years = ["2020", "2021", "2022", "2023", "2024", "2025", "2026"];
+  const res = await db.prepare(`
+    SELECT
+      m.machine_id,
+      m.machine_name,
+      m.machine_type,
+      COALESCE(m.conn_status, 'En línea') AS conn_status,
+      COUNT(s.id) AS total_operations,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2020' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2020,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2021' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2021,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2022' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2022,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2023' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2023,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2024' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2024,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2025' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2025,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2026' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2026,
+      ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS total_eur
+    FROM machines m
+    LEFT JOIN sales_events s ON s.machine_id = m.machine_id
+    GROUP BY m.machine_id, m.machine_name, m.machine_type, m.conn_status
+    ORDER BY m.machine_id ASC
+  `).all();
+
+  const headers = [
+    "machine_name",
+    "machine_type",
+    "conn_status",
+    "total_operations",
+    ...years.map((y) => `ventas_${y}`),
+    "total_eur"
   ];
-  const currentDowJs = new Date().getUTCDay();
-  const elapsedWeekSlots = currentDowJs === 0 ? 7 : currentDowJs;
-  const weekMap = new Map((weekRows.results || []).map((r) => [String(r.dow), Number(r.total) || 0]));
-  const weekValues = dowOrder.map((d, i) => (i < elapsedWeekSlots ? weekMap.get(d.key) || 0 : null));
+  const lines = [headers.join(",")];
 
-  // Mes seleccionado (4 semanas en eje X)
-  const monthWeeksRows = await db
-    .prepare(
-      `SELECT
-         MIN(4, CAST((CAST(strftime('%d', occurred_at) AS INTEGER) - 1) / 7 AS INTEGER) + 1) AS week_num,
-         COALESCE(SUM(amount_eur), 0) AS total
-       FROM sales_events
-       WHERE strftime('%Y-%m', occurred_at) = ?
-       GROUP BY week_num
-       ORDER BY week_num ASC`
-    )
-    .bind(targetMonth)
-    .all();
-  const monthWeekMap = new Map(
-    (monthWeeksRows.results || []).map((r) => [Number(r.week_num), Number(r.total) || 0])
-  );
-  const maxWeekAllowed =
-    targetMonth === cur.monthStr ? Math.min(4, Math.floor((cur.dayOfMonth - 1) / 7) + 1) : 4;
-  const monthValues = [1, 2, 3, 4].map((w) => (w <= maxWeekAllowed ? monthWeekMap.get(w) || 0 : null));
-
-  // Año seleccionado (12 meses en eje X)
-  const yearRows = await db
-    .prepare(
-      `SELECT CAST(strftime('%m', occurred_at) AS INTEGER) AS m_num, COALESCE(SUM(amount_eur), 0) AS total
-       FROM sales_events
-       WHERE strftime('%Y', occurred_at) = ?
-       GROUP BY m_num
-       ORDER BY m_num ASC`
-    )
-    .bind(String(targetYear))
-    .all();
-  const yearMap = new Map((yearRows.results || []).map((r) => [Number(r.m_num), Number(r.total) || 0]));
-  const monthNames = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-  const maxMonthAllowed = targetYear === cur.year ? cur.monthIndex + 1 : 12;
-  const yearValues = monthNames.map((_, idx) => (idx + 1 <= maxMonthAllowed ? yearMap.get(idx + 1) || 0 : null));
-
-  // Histórico desde el inicio
-  const allYearsRows = await db
-    .prepare(
-      `SELECT strftime('%Y', occurred_at) AS yr, COALESCE(SUM(amount_eur), 0) AS total
-       FROM sales_events
-       GROUP BY yr
-       ORDER BY yr ASC`
-    )
-    .all();
-  const allResults = allYearsRows.results || [];
-
-  // Lavadoras y secadoras activas
-  const laundryMachines = await getLaundryMachines(db);
-
-  // Vending machines activas
-  const vendingRows = await db
-    .prepare(
-      `SELECT id, name, conn_type, conn_status, iccid, imei, apn
-       FROM machines m
-       WHERE machine_type = 'Vending'
-       ORDER BY ${MACHINE_GROUP_ORDER_SQL}`
-    )
-    .all();
-
-  const categoryRows = await db
-    .prepare(`SELECT id, vending_id, name FROM vending_categories ORDER BY sort_order ASC, rowid ASC`)
-    .all();
-
-  const productRows = await db
-    .prepare(
-      `SELECT id, vending_id, category_id, name, price_eur AS price, stock_units AS stock, min_stock_units AS minStock
-       FROM vending_products
-       ORDER BY rowid ASC`
-    )
-    .all();
-
-  const productsByCat = new Map();
-  for (const p of productRows.results || []) {
-    if (!productsByCat.has(p.category_id)) productsByCat.set(p.category_id, []);
-    productsByCat.get(p.category_id).push({
-      id: p.id,
-      name: p.name,
-      price: Number(p.price) || 0,
-      stock: Number(p.stock) || 0,
-      minStock: Number(p.minStock) || 0
-    });
+  for (const r of res.results || []) {
+    lines.push([
+      csvCell(r.machine_name),
+      csvCell(r.machine_type),
+      csvCell(r.conn_status),
+      csvCell(r.total_operations),
+      ...years.map((y) => csvCell(Number(r[`eur_${y}`] || 0).toFixed(2))),
+      csvCell(Number(r.total_eur || 0).toFixed(2))
+    ].join(","));
   }
 
-  const catsByVending = new Map();
-  for (const c of categoryRows.results || []) {
-    if (!catsByVending.has(c.vending_id)) catsByVending.set(c.vending_id, []);
-    catsByVending.get(c.vending_id).push({
-      id: c.id,
-      name: c.name,
-      items: productsByCat.get(c.id) || []
-    });
-  }
-
-  const vendings = (vendingRows.results || []).map((v) => ({
-    id: v.id,
-    name: v.name,
-    simConfig: {
-      connType: v.conn_type || "SIM 4G / LTE-M",
-      simStatus: v.conn_status || "En línea",
-      iccid: v.iccid || "",
-      imei: v.imei || "",
-      apn: v.apn || ""
-    },
-    categories: catsByVending.get(v.id) || []
-  }));
-
-  return {
-    meta: {
-      currentMonth: cur.monthStr,
-      selectedMonth: targetMonth,
-      currentYear: cur.year,
-      selectedYear: targetYear
-    },
-    dailySales: {
-      laundry: Number(todayRow?.laundry) || 0,
-      vending: Number(todayRow?.vending) || 0
-    },
-    monthlyMachineSales: (monthlyRows.results || []).map((m, idx) => ({
-      id: m.id,
-      numText: m.numText,
-      fullLabel: m.fullLabel,
-      displayName: formatMachineDisplayName(m, idx),
-      type: m.type,
-      isRetired: Number(m.isRetired) === 1,
-      amount: Number(m.amount) || 0
-    })),
-    periods: {
-      week: {
-        title: "Acumulado — Semana",
-        labels: dowOrder.map((d) => d.label),
-        values: weekValues
-      },
-      month: {
-        title: "Acumulado — Mes",
-        labels: ["Sem 1", "Sem 2", "Sem 3", "Sem 4"],
-        values: monthValues
-      },
-      year: {
-        title: "Acumulado — Año",
-        labels: monthNames,
-        values: yearValues
-      },
-      all: {
-        title: "Acumulado — Desde el inicio",
-        labels: allResults.map((r) => r.yr),
-        values: allResults.map((r) => Number(r.total) || 0)
-      }
-    },
-    laundryMachines,
-    vendings
-  };
+  return new Response(lines.join("\n"), {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="reporte-lavanderia-cleo-total.csv"`
+    }
+  });
 }
-
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    const { pathname } = url;
-
-    if (!pathname.startsWith("/api/")) {
-      return env.ASSETS.fetch(request);
-    }
-
-    try {
-      if (pathname === "/api/dashboard" && request.method === "GET") {
-        const month = url.searchParams.get("month");
-        const year = url.searchParams.get("year");
-        const payload = await buildDashboardPayload(env.DB, month, year);
-        return jsonResponse(payload);
-      }
-
-      if (pathname === "/api/reports" && request.method === "GET") {
-        const format = url.searchParams.get("format") || "json";
-        const reportRows = await env.DB.prepare(
-          `SELECT
-             COALESCE(m.id, s.machine_id) AS machine_id,
-             COALESCE(m.name, MAX(s.machine_name), s.machine_id) AS machine_name,
-             COALESCE(m.machine_type, MAX(s.machine_type), CASE WHEN MAX(s.category_type) = 'vending' THEN 'Vending' ELSE 'Lavandería' END) AS machine_type,
-             CASE WHEN m.id IS NULL THEN 'Retirada' ELSE 'Activa' END AS lifecycle_status,
-             COALESCE(m.conn_status, 'Retirada') AS conn_status,
-             COUNT(s.id) AS total_operations,
-             COALESCE(SUM(s.amount_eur), 0) AS total_eur
-           FROM sales_events s
-           LEFT JOIN machines m ON m.id = s.machine_id
-           GROUP BY COALESCE(m.id, s.machine_id, s.machine_name)
-
-           UNION ALL
-
-           SELECT
-             m.id AS machine_id,
-             m.name AS machine_name,
-             m.machine_type,
-             'Activa' AS lifecycle_status,
-             m.conn_status,
-             0 AS total_operations,
-             0.00 AS total_eur
-           FROM machines m
-           WHERE NOT EXISTS (SELECT 1 FROM sales_events s WHERE s.machine_id = m.id)`
-        ).all();
-
-        const rows = reportRows.results || [];
-        if (format === "csv") {
-          const header = "machine_id,machine_name,machine_type,lifecycle_status,conn_status,total_operations,total_eur\n";
-          const body = rows
-            .map(
-              (r) =>
-                `"${r.machine_id}","${String(r.machine_name).replace(/"/g, '""')}","${r.machine_type}","${r.lifecycle_status}","${r.conn_status}",${r.total_operations},${Number(r.total_eur).toFixed(2)}`
-            )
-            .join("\n");
-          return new Response(header + body, {
-            headers: {
-              "Content-Type": "text/csv; charset=utf-8",
-              "Content-Disposition": 'attachment; filename="reporte-lavanderia-cleo.csv"'
-            }
-          });
-        }
-
-        return jsonResponse({ generatedAt: new Date().toISOString(), rows });
-      }
-
-      if (pathname === "/api/laundry-machines" && request.method === "POST") {
-        const body = await request.json();
-        const machineType = body.type === "Secadora" ? "Secadora" : "Lavadora";
-        const prefix = machineType === "Lavadora" ? "L" : "S";
-        const idPrefix = machineType === "Lavadora" ? "m-l" : "m-s";
-
-        const countRow = await env.DB.prepare(
-          `SELECT COUNT(*) AS cnt FROM machines WHERE machine_type = ?`
-        )
-          .bind(machineType)
-          .first();
-        const nextNum = (Number(countRow?.cnt) || 0) + 1;
-        const nextOrder = await getNextGroupSortOrder(env.DB, machineType);
-
-        const machineId = `${idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-        const numText = `${prefix}#${nextNum}`;
-        const defaultName = `${machineType} ${nextNum}`;
-        const finalName = (body.name && String(body.name).trim()) || defaultName;
-
-        await env.DB.prepare(
-          `INSERT INTO machines (id, num_text, name, machine_type, conn_type, conn_status, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`
-        )
-          .bind(
-            machineId,
-            numText,
-            finalName,
-            machineType,
-            body.connType || "Local / PLC",
-            body.connStatus || "En línea",
-            nextOrder
-          )
-          .run();
-
-        return jsonResponse({ ok: true, id: machineId, numText, name: finalName, type: machineType }, 201);
-      }
-
-      const laundryMatch = pathname.match(/^\/api\/laundry-machines\/([^/]+)$/);
-      if (laundryMatch && request.method === "PUT") {
-        const machineId = decodeURIComponent(laundryMatch[1]);
-        const body = await request.json();
-        const trimmedName = String(body.name || "").trim();
-        if (!trimmedName) {
-          return jsonResponse({ error: "El nombre de la máquina es obligatorio" }, 400);
-        }
-
-        await env.DB.prepare(
-          `UPDATE machines
-           SET name = ?
-           WHERE id = ? AND machine_type IN ('Lavadora', 'Secadora')`
-        )
-          .bind(trimmedName, machineId)
-          .run();
-
-        return jsonResponse({ ok: true, id: machineId, name: trimmedName });
-      }
-
-      if (laundryMatch && request.method === "DELETE") {
-        const machineId = decodeURIComponent(laundryMatch[1]);
-        await env.DB.prepare(
-          `DELETE FROM machines WHERE id = ? AND machine_type IN ('Lavadora', 'Secadora')`
-        )
-          .bind(machineId)
-          .run();
-        return jsonResponse({ ok: true });
-      }
-
-      if (pathname === "/api/vendings" && request.method === "POST") {
-        const body = await request.json();
-        const countRow = await env.DB.prepare(
-          `SELECT COUNT(*) AS cnt FROM machines WHERE machine_type = 'Vending'`
-        ).first();
-        const nextNum = (Number(countRow?.cnt) || 0) + 1;
-        const nextOrder = await getNextGroupSortOrder(env.DB, "Vending");
-
-        const vendingId = `vending-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        const statements = [
-          env.DB.prepare(
-            `INSERT INTO machines (id, num_text, name, machine_type, conn_type, conn_status, iccid, imei, apn, sort_order)
-             VALUES (?, ?, ?, 'Vending', ?, ?, ?, ?, ?, ?)`
-          ).bind(
-            vendingId,
-            `#${nextNum}`,
-            body.name || `Vending #${nextNum}`,
-            body.simConfig?.connType || "SIM 4G / LTE-M",
-            body.simConfig?.simStatus || "En línea",
-            body.simConfig?.iccid || "",
-            body.simConfig?.imei || "",
-            body.simConfig?.apn || "",
-            nextOrder
-          )
-        ];
-
-        if (body.createInitialCategory !== false) {
-          const catId = `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          const prodId = `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          statements.push(
-            env.DB.prepare(`INSERT INTO vending_categories (id, vending_id, name, sort_order) VALUES (?, ?, ?, 1)`).bind(
-              catId,
-              vendingId,
-              body.categoryName || "Categoría"
-            ),
-            env.DB.prepare(
-              `INSERT INTO vending_products (id, vending_id, category_id, name, price_eur, stock_units, min_stock_units)
-               VALUES (?, ?, ?, ?, ?, ?, ?)`
-            ).bind(
-              prodId,
-              vendingId,
-              catId,
-              body.product?.name || "Producto 1",
-              Number(body.product?.price) || 1.5,
-              Math.max(0, Math.floor(Number(body.product?.stock) || 0)),
-              Math.max(0, Math.floor(Number(body.product?.minStock) || 0))
-            )
-          );
-        }
-
-        await env.DB.batch(statements);
-        return jsonResponse({ ok: true, id: vendingId }, 201);
-      }
-
-      const vendingMatch = pathname.match(/^\/api\/vendings\/([^/]+)$/);
-      if (vendingMatch && request.method === "PUT") {
-        const vendingId = decodeURIComponent(vendingMatch[1]);
-        const body = await request.json();
-
-        await env.DB.prepare(
-          `UPDATE machines
-           SET name = ?, conn_type = ?, conn_status = ?, iccid = ?, imei = ?, apn = ?
-           WHERE id = ? AND machine_type = 'Vending'`
-        )
-          .bind(
-            body.name,
-            body.simConfig?.connType || "SIM 4G / LTE-M",
-            body.simConfig?.simStatus || "En línea",
-            body.simConfig?.iccid || "",
-            body.simConfig?.imei || "",
-            body.simConfig?.apn || "",
-            vendingId
-          )
-          .run();
-
-        return jsonResponse({ ok: true });
-      }
-
-      if (vendingMatch && request.method === "DELETE") {
-        const vendingId = decodeURIComponent(vendingMatch[1]);
-        await env.DB.batch([
-          env.DB.prepare(`DELETE FROM vending_products WHERE vending_id = ?`).bind(vendingId),
-          env.DB.prepare(`DELETE FROM vending_categories WHERE vending_id = ?`).bind(vendingId),
-          env.DB.prepare(`DELETE FROM machines WHERE id = ? AND machine_type = 'Vending'`).bind(vendingId)
-        ]);
-        return jsonResponse({ ok: true });
-      }
-
-      const addCatMatch = pathname.match(/^\/api\/vendings\/([^/]+)\/categories$/);
-      if (addCatMatch && request.method === "POST") {
-        const vendingId = decodeURIComponent(addCatMatch[1]);
-        const catCount = await env.DB.prepare(
-          `SELECT COUNT(*) AS cnt FROM vending_categories WHERE vending_id = ?`
-        )
-          .bind(vendingId)
-          .first();
-
-        if ((Number(catCount?.cnt) || 0) >= MAX_SUBSECTIONS) {
-          return jsonResponse({ error: `Máximo ${MAX_SUBSECTIONS} categorías por vending` }, 400);
-        }
-
-        const nextOrder = (Number(catCount?.cnt) || 0) + 1;
-        const catId = `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        await env.DB.prepare(`INSERT INTO vending_categories (id, vending_id, name, sort_order) VALUES (?, ?, ?, ?)`)
-          .bind(catId, vendingId, `Categoría ${nextOrder}`, nextOrder)
-          .run();
-
-        const prodCount = await env.DB.prepare(
-          `SELECT COUNT(*) AS cnt FROM vending_products WHERE vending_id = ?`
-        )
-          .bind(vendingId)
-          .first();
-
-        if ((Number(prodCount?.cnt) || 0) < MAX_PRODUCTS_PER_VENDING) {
-          const prodId = `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          await env.DB.prepare(
-            `INSERT INTO vending_products (id, vending_id, category_id, name, price_eur, stock_units, min_stock_units)
-             VALUES (?, ?, ?, 'Nuevo producto', 1.50, 6, 4)`
-          )
-            .bind(prodId, vendingId, catId)
-            .run();
-        }
-
-        return jsonResponse({ ok: true, id: catId }, 201);
-      }
-
-      const catMatch = pathname.match(/^\/api\/categories\/([^/]+)$/);
-      if (catMatch && request.method === "PUT") {
-        const catId = decodeURIComponent(catMatch[1]);
-        const body = await request.json();
-        await env.DB.prepare(`UPDATE vending_categories SET name = ? WHERE id = ?`).bind(body.name, catId).run();
-        return jsonResponse({ ok: true });
-      }
-
-      const addProdMatch = pathname.match(/^\/api\/categories\/([^/]+)\/products$/);
-      if (addProdMatch && request.method === "POST") {
-        const catId = decodeURIComponent(addProdMatch[1]);
-        const catRow = await env.DB.prepare(`SELECT vending_id FROM vending_categories WHERE id = ?`).bind(catId).first();
-        if (!catRow) return jsonResponse({ error: "Categoría no encontrada" }, 404);
-
-        const prodCount = await env.DB.prepare(
-          `SELECT COUNT(*) AS cnt FROM vending_products WHERE vending_id = ?`
-        )
-          .bind(catRow.vending_id)
-          .first();
-
-        if ((Number(prodCount?.cnt) || 0) >= MAX_PRODUCTS_PER_VENDING) {
-          return jsonResponse({ error: `Límite de ${MAX_PRODUCTS_PER_VENDING} productos alcanzado` }, 400);
-        }
-
-        const prodId = `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        await env.DB.prepare(
-          `INSERT INTO vending_products (id, vending_id, category_id, name, price_eur, stock_units, min_stock_units)
-           VALUES (?, ?, ?, 'Nuevo producto', 1.50, 6, 4)`
-        )
-          .bind(prodId, catRow.vending_id, catId)
-          .run();
-
-        return jsonResponse({ ok: true, id: prodId }, 201);
-      }
-
-      const prodMatch = pathname.match(/^\/api\/products\/([^/]+)$/);
-      if (prodMatch && request.method === "PUT") {
-        const prodId = decodeURIComponent(prodMatch[1]);
-        const body = await request.json();
-        await env.DB.prepare(
-          `UPDATE vending_products
-           SET name = ?, price_eur = ?, stock_units = ?, min_stock_units = ?, updated_at = CURRENT_TIMESTAMP
-           WHERE id = ?`
-        )
-          .bind(
-            body.name,
-            Number(body.price) || 0,
-            Math.floor(Number(body.stock) || 0),
-            Math.floor(Number(body.minStock) || 0),
-            prodId
-          )
-          .run();
-        return jsonResponse({ ok: true });
-      }
-
-      if (prodMatch && request.method === "DELETE") {
-        const prodId = decodeURIComponent(prodMatch[1]);
-        await env.DB.prepare(`DELETE FROM vending_products WHERE id = ?`).bind(prodId).run();
-        return jsonResponse({ ok: true });
-      }
-
-      return jsonResponse({ error: "Ruta no encontrada" }, 404);
-    } catch (err) {
-      return jsonResponse({ error: err.message || "Error interno del servidor" }, 500);
-    }
-  }
-};
