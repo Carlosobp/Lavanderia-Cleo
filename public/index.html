@@ -8,20 +8,19 @@
   <script>
     tailwind.config = { darkMode: "class" };
   </script>
-  <style>
-    .tabular-nums { font-variant-numeric: tabular-nums; }
-  </style>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
-  <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
-    <!-- Cabecera -->
-    <header class="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-5 py-4 shadow-sm">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+    <!-- Cabecera superior -->
+    <header class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-5 py-4 mb-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center font-bold text-lg">
+        <div class="w-10 h-10 rounded-xl bg-sky-600 text-white font-bold flex items-center justify-center text-sm tracking-wide">
           LC
         </div>
         <div>
-          <h1 class="text-xl font-bold tracking-tight">Lavandería Cleo</h1>
+          <h1 class="text-lg font-bold leading-tight">Lavandería Cleo</h1>
           <p id="sync-status" class="text-xs text-slate-500 dark:text-slate-400">
             Conectado a Cloudflare D1 · Segmentación y reportes en tiempo real
           </p>
@@ -29,133 +28,156 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button id="btn-open-reports" type="button" onclick="openReportModal()"
-          class="px-3.5 py-2 rounded-lg text-sm font-medium bg-sky-600 hover:bg-sky-700 text-white transition cursor-pointer">
+        <button
+          type="button"
+          onclick="openReportModal()"
+          class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+        >
           Generar reportes
         </button>
-        <button id="btn-theme" type="button" onclick="toggleDarkMode()"
-          class="px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+        <button
+          type="button"
+          id="btn-theme"
+          onclick="toggleTheme()"
+          class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+        >
           Modo nocturno
         </button>
-        <button id="btn-refresh" type="button" onclick="loadDashboard()"
-          class="px-3.5 py-2 rounded-lg text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer">
+        <button
+          type="button"
+          onclick="loadDashboard()"
+          class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+        >
           Actualizar D1
         </button>
       </div>
     </header>
 
     <!-- Banner Ventas del Día -->
-    <section class="rounded-2xl bg-gradient-to-r from-sky-700 to-sky-600 text-white p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+    <section class="bg-sky-600 dark:bg-sky-700 text-white rounded-2xl p-5 mb-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div>
         <p class="text-xs uppercase tracking-wider text-sky-100 font-semibold">Ventas del día</p>
-        <p id="kpi-today-total" class="text-3xl font-bold tabular-nums mt-1">0,00 €</p>
+        <p id="kpi-today-total" class="text-3xl sm:text-4xl font-bold mt-1 tabular-nums">0,00 €</p>
       </div>
-      <div class="flex flex-wrap gap-3">
-        <div class="rounded-xl bg-white/15 px-4 py-2.5 min-w-[150px]">
-          <p id="kpi-today-laundry" class="text-lg font-bold tabular-nums">0,00 €</p>
+
+      <div class="grid grid-cols-2 gap-3 sm:gap-4">
+        <div class="bg-sky-700/80 dark:bg-sky-800/80 rounded-xl px-4 py-3 border border-sky-400/25">
+          <p id="kpi-today-laundry" class="text-lg sm:text-xl font-bold tabular-nums">0,00 €</p>
           <p class="text-xs text-sky-100">Lavadoras y secadoras</p>
         </div>
-        <div class="rounded-xl bg-white/15 px-4 py-2.5 min-w-[150px]">
-          <p id="kpi-today-vending" class="text-lg font-bold tabular-nums">0,00 €</p>
+        <div class="bg-sky-700/80 dark:bg-sky-800/80 rounded-xl px-4 py-3 border border-sky-400/25">
+          <p id="kpi-today-vending" class="text-lg sm:text-xl font-bold tabular-nums">0,00 €</p>
           <p class="text-xs text-sky-100">Máquinas expendedoras</p>
         </div>
       </div>
     </section>
 
-    <!-- Cuerpo Principal: 3 Columnas -->
-    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <!-- Ventas del mes por máquina -->
-      <section class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+    <!-- Grid principal de 3 columnas -->
+    <main class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <!-- Columna 1: Ventas del mes por máquina -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between">
         <div>
-          <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start justify-between gap-3 mb-2">
             <div>
-              <h2 class="text-base font-semibold">Ventas del mes por máquina</h2>
+              <h2 class="text-base font-semibold text-slate-900 dark:text-white">Ventas del mes por máquina</h2>
               <p class="text-xs text-slate-500 dark:text-slate-400">Capacidad activa y máquinas retiradas con ventas del mes</p>
             </div>
+            <button
+              type="button"
+              id="btn-add-machine"
+              title="Agregar máquina"
+              aria-label="Agregar máquina"
+              class="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              +
+            </button>
           </div>
-          <div class="flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400 mt-3">
+
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300 mb-4">
             <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Lavadora</span>
             <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>Secadora</span>
             <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Vending</span>
             <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>Retirada</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Error</span>
           </div>
-          <div id="monthly-bars" class="mt-5 space-y-3"></div>
+
+          <div id="machines-list" class="space-y-3">
+            <p class="text-xs text-slate-400">Cargando equipos...</p>
+          </div>
         </div>
-        <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-          <span>Conciliación total histórica</span>
-          <span id="reconciliation-badge" class="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">0,00 €</span>
+
+        <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+          <span class="text-slate-500 dark:text-slate-400">Conciliación total histórica</span>
+          <span id="kpi-historical-total" class="text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">0,00 €</span>
         </div>
       </section>
 
-      <!-- Evolución de ventas -->
-      <section class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+      <!-- Columna 2: Evolución de ventas -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between">
         <div>
-          <h2 class="text-base font-semibold">Evolución de ventas</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Selecciona el rango temporal</p>
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">Evolución de ventas</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Selecciona el rango temporal</p>
 
-          <div class="flex flex-wrap gap-1.5 mt-3">
-            <button data-range="week" onclick="setRange('week')" class="range-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 cursor-pointer">Semana</button>
-            <button data-range="month" onclick="setRange('month')" class="range-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 cursor-pointer">Mes</button>
-            <button data-range="year" onclick="setRange('year')" class="range-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 cursor-pointer">Año</button>
-            <button data-range="all" onclick="setRange('all')" class="range-btn px-3 py-1 rounded-lg text-xs font-medium bg-sky-600 text-white cursor-pointer">Desde el inicio</button>
+          <div class="flex flex-wrap gap-1.5 mb-4" id="range-buttons">
+            <button type="button" data-range="week" onclick="setRange('week')" class="range-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">Semana</button>
+            <button type="button" data-range="month" onclick="setRange('month')" class="range-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">Mes</button>
+            <button type="button" data-range="year" onclick="setRange('year')" class="range-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">Año</button>
+            <button type="button" data-range="all" onclick="setRange('all')" class="range-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-600 text-white cursor-pointer">Desde el inicio</button>
           </div>
 
-          <div class="mt-4 flex items-baseline justify-between gap-2">
-            <span id="evolution-label" class="text-xs text-slate-500 dark:text-slate-400">Acumulado — Desde el inicio</span>
-            <span id="evolution-total" class="text-lg font-bold tabular-nums text-sky-600 dark:text-sky-400">0,00 €</span>
+          <div class="flex items-baseline justify-between mb-2">
+            <span id="series-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Acumulado · Desde el inicio</span>
+            <span id="series-total" class="text-sm font-bold text-sky-600 dark:text-sky-400 tabular-nums">0,00 €</span>
           </div>
 
-          <div class="relative mt-3 h-64 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 p-2">
-            <canvas id="evolution-canvas" class="w-full h-full block"></canvas>
-            <div id="chart-tooltip"
-              class="pointer-events-none hidden absolute z-10 px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs shadow-lg tabular-nums">
-            </div>
+          <div id="series-chart" class="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-4 border border-slate-200/70 dark:border-slate-700/70 min-h-[240px] flex items-end justify-between gap-2">
+            <p class="text-xs text-slate-400 m-auto">Sin datos todavía</p>
           </div>
         </div>
-        <p id="evolution-meta" class="mt-3 text-xs text-slate-500 dark:text-slate-400">
+
+        <p class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-400">
           Serie histórica 2020–2026 con trazabilidad en D1.
         </p>
       </section>
 
-      <!-- Inventario Vending -->
-      <section class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-semibold">Inventario Vending</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Máx. 60 productos por vending machine</p>
+      <!-- Columna 3: Inventario Vending -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">Inventario Vending</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Máx. 60 productos por vending machine</p>
+
+          <div id="vending-list" class="space-y-4">
+            <p class="text-xs text-slate-400">Cargando inventario...</p>
           </div>
         </div>
-        <div id="vending-list" class="mt-4 space-y-4 max-h-[430px] overflow-y-auto pr-1"></div>
+
+        <p class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-400">
+          Control de stock mínimo y precios en euros.
+        </p>
       </section>
     </main>
 
-    <footer id="footer-sync" class="text-center text-xs text-slate-500 dark:text-slate-400 pb-2">
+    <footer id="footer-sync" class="mt-6 text-center text-xs text-slate-400">
       Conectado a Cloudflare D1 · Última sincronización: --:--:--
     </footer>
   </div>
 
-  <!-- Modal Generar reportes -->
-  <div id="report-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
-    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-        <div>
-          <h3 class="text-base font-semibold">Generar reportes</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Selecciona el alcance del reporte simplificado</p>
-        </div>
-        <button type="button" onclick="closeReportModal()" aria-label="Cerrar"
-          class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-lg cursor-pointer">
-          &times;
-        </button>
+  <!-- Modal Generar Reportes -->
+  <div id="report-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold">Generar reportes</h3>
+        <button type="button" onclick="closeReportModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none cursor-pointer">✕</button>
       </div>
 
-      <div class="space-y-3 text-sm">
-        <!-- Por mes -->
-        <label class="flex items-center gap-2.5 font-medium cursor-pointer">
-          <input type="radio" name="reportMode" value="month" checked onchange="toggleReportInputs()" class="accent-sky-600" />
+      <div class="space-y-3 text-sm mb-4">
+        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
+          <input type="radio" name="reportMode" value="month" onchange="updateReportInputs()" />
           <span>Por mes</span>
         </label>
-        <div id="report-month-inputs" class="grid grid-cols-2 gap-2 pl-6">
-          <select id="report-month" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+
+        <div id="month-picker" class="hidden pl-7 grid grid-cols-2 gap-2">
+          <select id="report-month" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs">
             <option value="01">Enero</option>
             <option value="02">Febrero</option>
             <option value="03">Marzo</option>
@@ -169,7 +191,7 @@
             <option value="11">Noviembre</option>
             <option value="12" selected>Diciembre</option>
           </select>
-          <select id="report-month-year" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+          <select id="report-month-year" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs">
             <option value="2020">2020</option>
             <option value="2021">2021</option>
             <option value="2022">2022</option>
@@ -180,13 +202,13 @@
           </select>
         </div>
 
-        <!-- Por año completo -->
-        <label class="flex items-center gap-2.5 font-medium cursor-pointer pt-1">
-          <input type="radio" name="reportMode" value="year" onchange="toggleReportInputs()" class="accent-sky-600" />
-          <span>Por año completo</span>
+        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
+          <input type="radio" name="reportMode" value="year" onchange="updateReportInputs()" />
+          <span>Por año completo (mes a mes + total)</span>
         </label>
-        <div id="report-year-inputs" class="pl-6 hidden">
-          <select id="report-year" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+
+        <div id="year-picker" class="hidden pl-7">
+          <select id="report-year" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs">
             <option value="2020">2020</option>
             <option value="2021">2021</option>
             <option value="2022">2022</option>
@@ -197,59 +219,275 @@
           </select>
         </div>
 
-        <!-- Total -->
-        <label class="flex items-center gap-2.5 font-medium cursor-pointer pt-1">
-          <input type="radio" name="reportMode" value="total" onchange="toggleReportInputs()" class="accent-sky-600" />
-          <span>Total (ventas año por año y total)</span>
+        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
+          <input type="radio" name="reportMode" value="total" checked onchange="updateReportInputs()" />
+          <span>Total histórico (año por año + total)</span>
         </label>
+
+        <div class="pt-1">
+          <label for="report-format" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+            Formato de descarga
+          </label>
+          <select id="report-format" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs">
+            <option value="pdf" selected>PDF (.pdf)</option>
+            <option value="csv">CSV (.csv)</option>
+          </select>
+        </div>
       </div>
 
-      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-        <button type="button" onclick="closeReportModal()"
-          class="px-3.5 py-2 rounded-lg text-sm border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeReportModal()" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">
           Cancelar
         </button>
-        <button type="button" onclick="downloadSelectedReport()"
-          class="px-4 py-2 rounded-lg text-sm font-medium bg-sky-600 hover:bg-sky-700 text-white cursor-pointer">
-          Descargar CSV
+        <button type="button" onclick="downloadSelectedReport()" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium cursor-pointer">
+          Descargar reporte
         </button>
       </div>
     </div>
   </div>
 
   <script>
+    let dashboardData = null;
     let currentRange = "all";
-    let dashboardCache = null;
-    let chartPoints = [];
 
-    const eurFormatter = new Intl.NumberFormat("es-ES", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
+    const rangeLabels = {
+      week: "Últimos 7 días",
+      month: "Mes en curso",
+      year: "Año 2026",
+      all: "Acumulado · Desde el inicio"
+    };
 
     function formatEur(num) {
-      const val = Number(num || 0);
-      return `${eurFormatter.format(val)} €`;
+      return `${Number(num || 0).toFixed(2).replace(".", ",")} €`;
     }
 
-    function toggleDarkMode() {
+    function toggleTheme() {
       const html = document.documentElement;
       html.classList.toggle("dark");
-      localStorage.setItem("cleo_theme", html.classList.contains("dark") ? "dark" : "light");
-      if (dashboardCache) renderEvolutionChart(dashboardCache);
+      const isDark = html.classList.contains("dark");
+      localStorage.setItem("cleo-theme", isDark ? "dark" : "light");
+      document.getElementById("btn-theme").textContent = isDark ? "Modo claro" : "Modo nocturno";
     }
 
-    (function initTheme() {
-      if (localStorage.getItem("cleo_theme") === "dark") {
+    function initTheme() {
+      const saved = localStorage.getItem("cleo-theme");
+      if (saved === "dark") {
         document.documentElement.classList.add("dark");
+        document.getElementById("btn-theme").textContent = "Modo claro";
       }
-    })();
+    }
+
+    function getMachineIconSvg(machineType, isError) {
+      const strokeClass = isError
+        ? "text-red-600 dark:text-red-400"
+        : machineType === "Lavadora"
+          ? "text-sky-600 dark:text-sky-400"
+          : machineType === "Secadora"
+            ? "text-indigo-600 dark:text-indigo-400"
+            : "text-emerald-600 dark:text-emerald-400";
+
+      if (machineType === "Secadora") {
+        return `
+          <svg class="w-5 h-full ${strokeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="2" width="16" height="20" rx="2" />
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <circle cx="17" cy="4.5" r="0.8" fill="currentColor" />
+            <circle cx="12" cy="14" r="4.5" />
+          </svg>
+        `;
+      }
+
+      if (machineType === "Vending") {
+        return `
+          <svg class="w-5 h-full ${strokeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="2" width="14" height="20" rx="2" />
+            <line x1="8" y1="6" x2="13" y2="6" />
+            <line x1="8" y1="10" x2="13" y2="10" />
+            <rect x="15" y="6" width="1.5" height="6" />
+            <rect x="8" y="15" width="8" height="4" rx="0.5" />
+          </svg>
+        `;
+      }
+
+      return `
+        <svg class="w-5 h-full ${strokeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="2" width="16" height="20" rx="2" />
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <circle cx="8" cy="4.5" r="0.8" fill="currentColor" />
+          <circle cx="11" cy="4.5" r="0.8" fill="currentColor" />
+          <circle cx="12" cy="14" r="4.5" />
+          <path d="M9.5 14.2c1-.9 1.8-.9 2.5 0s1.5.9 2.5 0" />
+        </svg>
+      `;
+    }
+
+    function renderMachines(list) {
+      const container = document.getElementById("machines-list");
+      if (!list || list.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400">No hay máquinas registradas en D1.</p>`;
+        return;
+      }
+
+      const maxVal = Math.max(...list.map((m) => Number(m.month_eur || 0)), 1);
+
+      container.innerHTML = list.map((m) => {
+        const amount = Number(m.month_eur || 0);
+        const pct = Math.min(100, Math.max(0, (amount / maxVal) * 100));
+        const isError = String(m.conn_status || "").toLowerCase().includes("error");
+        const isRetired = String(m.lifecycle_status || "").toLowerCase().includes("retir");
+
+        const barColor = isError
+          ? "bg-red-500"
+          : isRetired
+            ? "bg-slate-400"
+            : m.machine_type === "Lavadora"
+              ? "bg-sky-500"
+              : m.machine_type === "Secadora"
+                ? "bg-indigo-500"
+                : "bg-emerald-500";
+
+        const iconBoxStyle = isError
+          ? "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900"
+          : "bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/80";
+
+        return `
+          <div class="flex items-stretch gap-2">
+            <button
+              type="button"
+              title="Editar máquina"
+              aria-label="Editar ${m.machine_name}"
+              class="btn-edit-machine self-center w-7 h-7 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer shrink-0"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </button>
+
+            <div class="w-8 rounded-lg border ${iconBoxStyle} flex items-center justify-center shrink-0">
+              ${getMachineIconSvg(m.machine_type, isError)}
+            </div>
+
+            <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+              <div class="flex items-center justify-between gap-2 text-xs mb-1">
+                <span class="font-medium text-slate-800 dark:text-slate-200 truncate">${m.machine_name}</span>
+                <span class="text-slate-600 dark:text-slate-400 tabular-nums shrink-0">${formatEur(amount)}</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-200/80 dark:bg-slate-700 overflow-hidden">
+                <div class="h-full rounded-full ${barColor}" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function setRange(range) {
+      currentRange = range;
+      document.querySelectorAll(".range-btn").forEach((btn) => {
+        const active = btn.dataset.range === range;
+        btn.className = active
+          ? "range-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-600 text-white cursor-pointer"
+          : "range-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer";
+      });
+      renderChart();
+    }
+
+    function renderChart() {
+      const chartEl = document.getElementById("series-chart");
+      const subtitleEl = document.getElementById("series-subtitle");
+      const totalEl = document.getElementById("series-total");
+
+      subtitleEl.textContent = rangeLabels[currentRange] || "Serie";
+      const pts = dashboardData?.series?.[currentRange] || [];
+      const sum = pts.reduce((acc, p) => acc + Number(p.value || 0), 0);
+      totalEl.textContent = formatEur(sum);
+
+      if (!pts.length) {
+        chartEl.innerHTML = `<p class="text-xs text-slate-400 m-auto">Sin movimientos en este rango</p>`;
+        return;
+      }
+
+      const maxVal = Math.max(...pts.map((p) => Number(p.value || 0)), 1);
+      chartEl.innerHTML = pts.map((p) => {
+        const val = Number(p.value || 0);
+        const hPct = Math.max(4, Math.round((val / maxVal) * 100));
+        return `
+          <div class="flex-1 min-w-0 flex flex-col items-center justify-end h-full gap-1.5">
+            <span class="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums truncate w-full text-center">${Math.round(val)}</span>
+            <div class="w-full max-w-[32px] rounded-t-md bg-sky-500/85 hover:bg-sky-600 transition-all" style="height: ${hPct}%" title="${p.label}: ${formatEur(val)}"></div>
+            <span class="text-[10px] text-slate-500 dark:text-slate-400 truncate w-full text-center">${p.label}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderVending(vendingList) {
+      const el = document.getElementById("vending-list");
+      if (!vendingList || vendingList.length === 0) {
+        el.innerHTML = `<p class="text-xs text-slate-400">Sin productos configurados en vending_products.</p>`;
+        return;
+      }
+
+      el.innerHTML = vendingList.map((vm) => {
+        const itemsHtml = (vm.items || []).map((it) => {
+          const isLow = Number(it.stock) <= Number(it.min_stock);
+          return `
+            <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
+              <span class="text-slate-700 dark:text-slate-300 truncate pr-2">${it.product_name}</span>
+              <div class="flex items-center gap-2 shrink-0 tabular-nums">
+                <span class="text-slate-500 dark:text-slate-400">${formatEur(it.price_eur)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${isLow ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"}">
+                  ${it.stock} ud
+                </span>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">${vm.machine_name}</span>
+              <span class="text-[11px] text-slate-400">${vm.conn_status}</span>
+            </div>
+            <div>${itemsHtml || `<p class="text-xs text-slate-400">Sin artículos</p>`}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function loadDashboard() {
+      const statusEl = document.getElementById("sync-status");
+      statusEl.textContent = "Sincronizando con Cloudflare D1...";
+      try {
+        const res = await fetch("/api/dashboard");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        dashboardData = data;
+
+        document.getElementById("kpi-today-total").textContent = formatEur(data.today?.total);
+        document.getElementById("kpi-today-laundry").textContent = formatEur(data.today?.laundryAndDryers);
+        document.getElementById("kpi-today-vending").textContent = formatEur(data.today?.vending);
+        document.getElementById("kpi-historical-total").textContent = formatEur(data.totalHistoricalEur);
+
+        renderMachines(data.monthlyByMachine || []);
+        renderChart();
+        renderVending(data.vending || []);
+
+        const nowStr = new Date().toLocaleTimeString("es-ES");
+        statusEl.textContent = "Conectado a Cloudflare D1 · Segmentación y reportes en tiempo real";
+        document.getElementById("footer-sync").textContent = `Conectado a Cloudflare D1 · Última sincronización: ${nowStr}`;
+      } catch (err) {
+        statusEl.textContent = `Error al sincronizar con D1: ${err.message}`;
+      }
+    }
 
     function openReportModal() {
       const modal = document.getElementById("report-modal");
       modal.classList.remove("hidden");
       modal.classList.add("flex");
-      toggleReportInputs();
+      updateReportInputs();
     }
 
     function closeReportModal() {
@@ -258,15 +496,16 @@
       modal.classList.remove("flex");
     }
 
-    function toggleReportInputs() {
-      const mode = document.querySelector('input[name="reportMode"]:checked').value;
-      document.getElementById("report-month-inputs").classList.toggle("hidden", mode !== "month");
-      document.getElementById("report-year-inputs").classList.toggle("hidden", mode !== "year");
+    function updateReportInputs() {
+      const mode = document.querySelector('input[name="reportMode"]:checked')?.value || "total";
+      document.getElementById("month-picker").classList.toggle("hidden", mode !== "month");
+      document.getElementById("year-picker").classList.toggle("hidden", mode !== "year");
     }
 
-    function downloadSelectedReport() {
-      const mode = document.querySelector('input[name="reportMode"]:checked').value;
-      const params = new URLSearchParams({ format: "csv", mode });
+    async function downloadSelectedReport() {
+      const mode = document.querySelector('input[name="reportMode"]:checked')?.value || "total";
+      const format = document.getElementById("report-format").value || "pdf";
+      const params = new URLSearchParams({ mode });
 
       if (mode === "month") {
         params.set("month", document.getElementById("report-month").value);
@@ -275,279 +514,46 @@
         params.set("year", document.getElementById("report-year").value);
       }
 
-      window.location.href = `/api/reports?${params.toString()}`;
+      if (format === "csv") {
+        params.set("format", "csv");
+        window.location.href = `/api/reports?${params.toString()}`;
+        closeReportModal();
+        return;
+      }
+
+      params.set("format", "json");
+      const res = await fetch(`/api/reports?${params.toString()}`);
+      if (!res.ok) {
+        alert("No se pudo generar el reporte PDF.");
+        return;
+      }
+      const payload = await res.json();
+      const { jsPDF } = window.jspdf;
+      const isWide = mode === "year" || mode === "total";
+      const doc = new jsPDF({
+        orientation: isWide ? "landscape" : "portrait",
+        unit: "pt",
+        format: "a4"
+      });
+
+      doc.setFontSize(14);
+      doc.text(`Lavandería Cleo — ${payload.title}`, 40, 40);
+      doc.setFontSize(9);
+      doc.text(`Generado: ${new Date().toLocaleString("es-ES")}`, 40, 56);
+
+      doc.autoTable({
+        startY: 70,
+        head: [payload.headers],
+        body: payload.rows,
+        styles: { fontSize: 7.5, cellPadding: 3.5 },
+        headStyles: { fillColor: [2, 132, 199] }
+      });
+
+      doc.save(payload.filename.replace(/\.csv$/i, ".pdf"));
       closeReportModal();
     }
 
-    function setRange(range) {
-      currentRange = range;
-      document.querySelectorAll(".range-btn").forEach((btn) => {
-        const active = btn.dataset.range === range;
-        btn.className = active
-          ? "range-btn px-3 py-1 rounded-lg text-xs font-medium bg-sky-600 text-white cursor-pointer"
-          : "range-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 cursor-pointer";
-      });
-      if (dashboardCache) renderEvolution(dashboardCache);
-    }
-
-    async function loadDashboard() {
-      const btn = document.getElementById("btn-refresh");
-      btn.disabled = true;
-      btn.textContent = "Actualizando...";
-      try {
-        const res = await fetch("/api/dashboard", { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        dashboardCache = data;
-
-        document.getElementById("kpi-today-total").textContent = formatEur(data.today?.total);
-        document.getElementById("kpi-today-laundry").textContent = formatEur(data.today?.laundryAndDryers);
-        document.getElementById("kpi-today-vending").textContent = formatEur(data.today?.vending);
-
-        const totalMachinesEur = Number(data.totalHistoricalEur || 0);
-        document.getElementById("reconciliation-badge").textContent = formatEur(totalMachinesEur);
-
-        renderMonthlyBars(data.monthlyByMachine || []);
-        renderEvolution(data);
-        renderVendingInventory(data.vending || []);
-
-        const nowStr = new Date().toLocaleTimeString("es-ES", { hour12: false });
-        document.getElementById("footer-sync").textContent =
-          `Conectado a Cloudflare D1 · Última sincronización: ${nowStr}`;
-      } catch (err) {
-        console.error(err);
-        document.getElementById("sync-status").textContent =
-          `Error al sincronizar con D1: ${err.message}`;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Actualizar D1";
-      }
-    }
-
-    function renderMonthlyBars(items) {
-      const container = document.getElementById("monthly-bars");
-      if (!items.length) {
-        container.innerHTML = `<p class="text-xs text-slate-400">Sin ventas registradas en el mes.</p>`;
-        return;
-      }
-      const maxVal = Math.max(...items.map((i) => Number(i.month_eur || 0)), 1);
-
-      container.innerHTML = items.map((m) => {
-        const val = Number(m.month_eur || 0);
-        const pct = Math.max(0, Math.min(100, (val / maxVal) * 100));
-        let barColor = "bg-sky-500";
-        if (m.lifecycle_status === "Retirada") barColor = "bg-slate-400";
-        else if (m.machine_type === "Secadora") barColor = "bg-indigo-500";
-        else if (m.machine_type === "Vending") barColor = "bg-emerald-500";
-
-        return `
-          <div class="space-y-1">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-medium truncate">${escapeHtml(m.machine_name)}</span>
-              <span class="tabular-nums text-slate-500 dark:text-slate-400">${formatEur(val)}</span>
-            </div>
-            <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-              <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width:${pct}%"></div>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderEvolution(data) {
-      const seriesMap = {
-        week: { label: "Acumulado — Últimos 7 días", points: data.series?.week || [] },
-        month: { label: "Acumulado — Mes actual", points: data.series?.month || [] },
-        year: { label: "Acumulado — Año (2026)", points: data.series?.year || [] },
-        all: { label: "Acumulado — Desde el inicio", points: data.series?.all || [] }
-      };
-
-      const selected = seriesMap[currentRange] || seriesMap.all;
-      const sum = selected.points.reduce((acc, p) => acc + Number(p.value || 0), 0);
-      const roundedSum = Math.round(sum * 100) / 100;
-
-      document.getElementById("evolution-label").textContent = selected.label;
-      document.getElementById("evolution-total").textContent = formatEur(roundedSum);
-      renderEvolutionChart(selected.points);
-    }
-
-    function renderEvolutionChart(points) {
-      const canvas = document.getElementById("evolution-canvas");
-      const ctx = canvas.getContext("2d");
-      const rect = canvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const w = rect.width;
-      const h = rect.height;
-      ctx.clearRect(0, 0, w, h);
-      chartPoints = [];
-
-      if (!points || !points.length) return;
-
-      const isDark = document.documentElement.classList.contains("dark");
-      const padLeft = 46;
-      const padRight = 14;
-      const padTop = 14;
-      const padBottom = 26;
-      const plotW = Math.max(10, w - padLeft - padRight);
-      const plotH = Math.max(10, h - padTop - padBottom);
-
-      const values = points.map((p) => Number(p.value || 0));
-      const maxV = Math.max(...values, 10);
-      const minV = 0;
-
-      // Grid horizontal
-      ctx.strokeStyle = isDark ? "rgba(148,163,184,0.14)" : "rgba(15,23,42,0.08)";
-      ctx.fillStyle = isDark ? "#94a3b8" : "#64748b";
-      ctx.font = "10px system-ui, sans-serif";
-      ctx.textAlign = "right";
-      ctx.textBaseline = "middle";
-
-      const steps = 4;
-      for (let i = 0; i <= steps; i++) {
-        const ratio = i / steps;
-        const y = padTop + plotH - ratio * plotH;
-        const val = minV + ratio * (maxV - minV);
-        ctx.beginPath();
-        ctx.moveTo(padLeft, y);
-        ctx.lineTo(w - padRight, y);
-        ctx.stroke();
-        ctx.fillText(Math.round(val).toLocaleString("es-ES"), padLeft - 6, y);
-      }
-
-      // Coordenadas de puntos
-      const coords = points.map((p, idx) => {
-        const x = points.length === 1
-          ? padLeft + plotW / 2
-          : padLeft + (idx / (points.length - 1)) * plotW;
-        const val = Number(p.value || 0);
-        const y = padTop + plotH - ((val - minV) / (maxV - minV)) * plotH;
-        return { x, y, label: p.label, value: val };
-      });
-      chartPoints = coords;
-
-      // Área bajo la curva
-      ctx.beginPath();
-      ctx.moveTo(coords[0].x, padTop + plotH);
-      coords.forEach((c) => ctx.lineTo(c.x, c.y));
-      ctx.lineTo(coords[coords.length - 1].x, padTop + plotH);
-      ctx.closePath();
-      ctx.fillStyle = isDark ? "rgba(14,165,233,0.18)" : "rgba(14,165,233,0.14)";
-      ctx.fill();
-
-      // Línea principal
-      ctx.beginPath();
-      coords.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
-      ctx.strokeStyle = "#0284c7";
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-
-      // Etiquetas eje X
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      ctx.fillStyle = isDark ? "#94a3b8" : "#64748b";
-      coords.forEach((c, idx) => {
-        if (coords.length <= 12 || idx % Math.ceil(coords.length / 7) === 0 || idx === coords.length - 1) {
-          ctx.fillText(String(c.label), c.x, padTop + plotH + 6);
-        }
-      });
-    }
-
-    (function bindTooltip() {
-      const canvas = document.getElementById("evolution-canvas");
-      const tooltip = document.getElementById("chart-tooltip");
-
-      canvas.addEventListener("mousemove", (e) => {
-        if (!chartPoints.length) return;
-        const rect = canvas.getBoundingClientRect();
-        const mx = e.clientX - rect.left;
-        const my = e.clientY - rect.top;
-
-        let nearest = null;
-        let bestDist = 28;
-        for (const pt of chartPoints) {
-          const d = Math.hypot(pt.x - mx, pt.y - my);
-          if (d < bestDist) {
-            bestDist = d;
-            nearest = pt;
-          }
-        }
-
-        if (!nearest) {
-          tooltip.classList.add("hidden");
-          return;
-        }
-
-        tooltip.innerHTML = `<div class="font-semibold">${escapeHtml(nearest.label)}</div><div>${formatEur(nearest.value)}</div>`;
-        tooltip.style.left = `${Math.min(rect.width - 110, Math.max(8, nearest.x + 10))}px`;
-        tooltip.style.top = `${Math.max(8, nearest.y - 28)}px`;
-        tooltip.classList.remove("hidden");
-      });
-
-      canvas.addEventListener("mouseleave", () => tooltip.classList.add("hidden"));
-    })();
-
-    function renderVendingInventory(vendingMachines) {
-      const container = document.getElementById("vending-list");
-      if (!vendingMachines.length) {
-        container.innerHTML = `<p class="text-xs text-slate-400">No hay máquinas vending configuradas.</p>`;
-        return;
-      }
-
-      container.innerHTML = vendingMachines.map((vm) => {
-        const items = vm.items || [];
-        const totalUnits = items.reduce((s, it) => s + Number(it.stock || 0), 0);
-        const hasLow = items.some((it) => Number(it.stock || 0) < Number(it.min_stock || 0));
-
-        const rowsHtml = items.map((it) => {
-          const stock = Number(it.stock || 0);
-          const minStock = Number(it.min_stock || 0);
-          const low = stock < minStock;
-          return `
-            <div class="flex items-center justify-between gap-2 rounded-xl border ${low ? "border-rose-300 bg-rose-50/60 dark:bg-rose-950/25" : "border-slate-100 dark:border-slate-800"} p-2.5 text-xs">
-              <div>
-                <p class="font-semibold">${escapeHtml(it.product_name)}</p>
-                <p class="text-slate-500 dark:text-slate-400 tabular-nums">${formatEur(it.price_eur)} · Mínimo: ${minStock} u.</p>
-              </div>
-              <div class="text-right">
-                <span class="font-bold tabular-nums ${low ? "text-rose-600 dark:text-rose-400" : "text-sky-600 dark:text-sky-400"}">${stock} u.</span>
-                <p class="text-[11px] ${low ? "text-rose-600 font-medium" : "text-slate-400"}">${low ? "Ir a rellenar" : "OK"}</p>
-              </div>
-            </div>
-          `;
-        }).join("");
-
-        return `
-          <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2.5">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-bold uppercase tracking-wide">${escapeHtml(vm.machine_name)} · ${escapeHtml(vm.conn_status || "En línea")}</span>
-              <span class="tabular-nums text-slate-500">${totalUnits}/60 u.</span>
-            </div>
-            <div class="space-y-2">${rowsHtml}</div>
-            <div class="rounded-lg px-2.5 py-1.5 text-xs ${hasLow ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"}">
-              ${hasLow ? "Hay productos por debajo del mínimo." : "Inventario por encima del mínimo."}
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    window.addEventListener("resize", () => {
-      if (dashboardCache) renderEvolution(dashboardCache);
-    });
-
+    initTheme();
     loadDashboard();
   </script>
 </body>
