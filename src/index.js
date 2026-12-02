@@ -3,6 +3,7 @@ export default {
     const url = new URL(request.url);
     const { pathname, searchParams } = url;
 
+    
     if (pathname === "/api/dashboard" && request.method === "GET") {
       return handleDashboard(env);
     }
