@@ -73,10 +73,11 @@ async function handleDashboard(env) {
       m.name AS machine_name,
       m.machine_type,
       'Activa' AS lifecycle_status,
+      COALESCE(m.conn_status, 'En línea') AS conn_status,
       ROUND(COALESCE(SUM(CASE WHEN strftime('%Y-%m', s.occurred_at) = strftime('%Y-%m', 'now') THEN s.amount_eur ELSE 0 END), 0), 2) AS month_eur
     FROM machines m
     LEFT JOIN sales_events s ON s.machine_id = m.id
-    GROUP BY m.id, m.name, m.machine_type, m.sort_order
+    GROUP BY m.id, m.name, m.machine_type, m.conn_status, m.sort_order
     ORDER BY
       CASE m.machine_type
         WHEN 'Lavadora' THEN 1
@@ -217,9 +218,29 @@ async function handleDashboard(env) {
   });
 }
 
+function buildReportResponse(title, filename, headers, rows, format) {
+  if (format === "json") {
+    return jsonResponse({ title, filename, headers, rows });
+  }
+
+  const lines = [headers.join(",")];
+  for (const r of rows) {
+    lines.push(r.map((cell) => csvCell(cell)).join(","));
+  }
+
+  return new Response(lines.join("\n"), {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`
+    }
+  });
+}
+
 async function handleReports(searchParams, env) {
   const db = env.DB;
   const mode = (searchParams.get("mode") || "total").toLowerCase();
+  const format = (searchParams.get("format") || "csv").toLowerCase();
   const year = searchParams.get("year") || "2026";
   const month = searchParams.get("month") || "12";
 
@@ -241,19 +262,135 @@ async function handleReports(searchParams, env) {
     `).bind(ym).all();
 
     const headers = ["machine_name", "machine_type", "conn_status", "total_operations", "total_eur"];
-    const lines = [headers.join(",")];
-    for (const r of res.results || []) {
-      lines.push([
-        csvCell(r.machine_name),
-        csvCell(r.machine_type),
-        csvCell(r.conn_status),
-        csvCell(r.total_operations),
-        csvCell(Number(r.total_eur || 0).toFixed(2))
-      ].join(","));
-    }
+    const rows = (res.results || []).map((r) => [
+      r.machine_name,
+      r.machine_type,
+      r.conn_status,
+      r.total_operations,
+      Number(r.total_eur || 0).toFixed(2)
+    ]);
 
-    return new Response(lines.join("\n"), {
-      status: 200,
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="reporte-lavanderia-cleo
+    return buildReportResponse(
+      `Reporte mensual (${ym})`,
+      `reporte-lavanderia-cleo-${ym}.csv`,
+      headers,
+      rows,
+      format
+    );
+  }
+
+  if (mode === "year") {
+    const y = String(year);
+    const months = [
+      { num: "01", col: "ene" },
+      { num: "02", col: "feb" },
+      { num: "03", col: "mar" },
+      { num: "04", col: "abr" },
+      { num: "05", col: "may" },
+      { num: "06", col: "jun" },
+      { num: "07", col: "jul" },
+      { num: "08", col: "ago" },
+      { num: "09", col: "sep" },
+      { num: "10", col: "oct" },
+      { num: "11", col: "nov" },
+      { num: "12", col: "dic" }
+    ];
+
+    const monthCaseSql = months
+      .map(
+        (m) =>
+          `ROUND(COALESCE(SUM(CASE WHEN strftime('%Y-%m', s.occurred_at) = '${y}-${m.num}' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_${m.col}`
+      )
+      .join(",\n      ");
+
+    const res = await db.prepare(`
+      SELECT
+        m.id AS machine_id,
+        m.name AS machine_name,
+        m.machine_type,
+        COALESCE(m.conn_status, 'En línea') AS conn_status,
+        COUNT(s.id) AS total_operations,
+        ${monthCaseSql},
+        ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS total_eur
+      FROM machines m
+      LEFT JOIN sales_events s
+        ON s.machine_id = m.id
+       AND strftime('%Y', s.occurred_at) = ?
+      GROUP BY m.id, m.name, m.machine_type, m.conn_status, m.sort_order
+      ORDER BY COALESCE(m.sort_order, 0) ASC, m.id ASC
+    `).bind(y).all();
+
+    const headers = [
+      "machine_name",
+      "machine_type",
+      "conn_status",
+      "total_operations",
+      ...months.map((m) => `${m.col}_${y}`),
+      "total_eur"
+    ];
+    const rows = (res.results || []).map((r) => [
+      r.machine_name,
+      r.machine_type,
+      r.conn_status,
+      r.total_operations,
+      ...months.map((m) => Number(r[`eur_${m.col}`] || 0).toFixed(2)),
+      Number(r.total_eur || 0).toFixed(2)
+    ]);
+
+    return buildReportResponse(
+      `Reporte anual ${y} (mes a mes + total)`,
+      `reporte-lavanderia-cleo-${y}.csv`,
+      headers,
+      rows,
+      format
+    );
+  }
+
+  // Modo "total": ventas año por año (2020..2026) + total
+  const years = ["2020", "2021", "2022", "2023", "2024", "2025", "2026"];
+  const res = await db.prepare(`
+    SELECT
+      m.id AS machine_id,
+      m.name AS machine_name,
+      m.machine_type,
+      COALESCE(m.conn_status, 'En línea') AS conn_status,
+      COUNT(s.id) AS total_operations,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2020' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2020,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2021' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2021,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2022' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2022,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2023' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2023,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2024' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2024,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2025' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2025,
+      ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2026' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2026,
+      ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS total_eur
+    FROM machines m
+    LEFT JOIN sales_events s ON s.machine_id = m.id
+    GROUP BY m.id, m.name, m.machine_type, m.conn_status, m.sort_order
+    ORDER BY COALESCE(m.sort_order, 0) ASC, m.id ASC
+  `).all();
+
+  const headers = [
+    "machine_name",
+    "machine_type",
+    "conn_status",
+    "total_operations",
+    ...years.map((y) => `ventas_${y}`),
+    "total_eur"
+  ];
+  const rows = (res.results || []).map((r) => [
+    r.machine_name,
+    r.machine_type,
+    r.conn_status,
+    r.total_operations,
+    ...years.map((y) => Number(r[`eur_${y}`] || 0).toFixed(2)),
+    Number(r.total_eur || 0).toFixed(2)
+  ]);
+
+  return buildReportResponse(
+    "Reporte histórico total (2020–2026)",
+    "reporte-lavanderia-cleo-total.csv",
+    headers,
+    rows,
+    format
+  );
+}
