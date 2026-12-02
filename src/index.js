@@ -1,18 +1,21 @@
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    const { pathname, searchParams } = url;
+    try {
+      const url = new URL(request.url);
+      const { pathname, searchParams } = url;
 
-    
-    if (pathname === "/api/dashboard" && request.method === "GET") {
-      return handleDashboard(env);
+      if (pathname === "/api/dashboard" && request.method === "GET") {
+        return await handleDashboard(env);
+      }
+
+      if (pathname === "/api/reports" && request.method === "GET") {
+        return await handleReports(searchParams, env);
+      }
+
+      return new Response("Not Found", { status: 404 });
+    } catch (err) {
+      return jsonResponse({ error: err.message }, 500);
     }
-
-    if (pathname === "/api/reports" && request.method === "GET") {
-      return handleReports(searchParams, env);
-    }
-
-    return new Response("Not Found", { status: 404 });
   }
 };
 
@@ -37,25 +40,25 @@ async function handleDashboard(env) {
   // 1. Máquinas y totales históricos
   const machinesRes = await db.prepare(`
     SELECT
-      m.machine_id,
-      m.machine_name,
+      m.id AS machine_id,
+      m.name AS machine_name,
       m.machine_type,
-      COALESCE(m.lifecycle_status, 'Activa') AS lifecycle_status,
+      'Activa' AS lifecycle_status,
       COALESCE(m.conn_status, 'En línea') AS conn_status,
       COUNT(s.id) AS total_operations,
       ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS total_eur
     FROM machines m
-    LEFT JOIN sales_events s ON s.machine_id = m.machine_id
-    GROUP BY m.machine_id, m.machine_name, m.machine_type, m.lifecycle_status, m.conn_status
+    LEFT JOIN sales_events s ON s.machine_id = m.id
+    GROUP BY m.id, m.name, m.machine_type, m.conn_status, m.sort_order
     ORDER BY
-      CASE WHEN COALESCE(m.lifecycle_status, 'Activa') = 'Retirada' THEN 1 ELSE 0 END,
       CASE m.machine_type
         WHEN 'Lavadora' THEN 1
         WHEN 'Secadora' THEN 2
         WHEN 'Vending' THEN 3
         ELSE 4
       END,
-      m.machine_id ASC
+      COALESCE(m.sort_order, 0) ASC,
+      m.id ASC
   `).all();
 
   const machines = machinesRes.results || [];
@@ -66,32 +69,32 @@ async function handleDashboard(env) {
   // 2. Ventas del mes actual por máquina
   const monthRes = await db.prepare(`
     SELECT
-      m.machine_id,
-      m.machine_name,
+      m.id AS machine_id,
+      m.name AS machine_name,
       m.machine_type,
-      COALESCE(m.lifecycle_status, 'Activa') AS lifecycle_status,
+      'Activa' AS lifecycle_status,
       ROUND(COALESCE(SUM(CASE WHEN strftime('%Y-%m', s.occurred_at) = strftime('%Y-%m', 'now') THEN s.amount_eur ELSE 0 END), 0), 2) AS month_eur
     FROM machines m
-    LEFT JOIN sales_events s ON s.machine_id = m.machine_id
-    GROUP BY m.machine_id, m.machine_name, m.machine_type, m.lifecycle_status
+    LEFT JOIN sales_events s ON s.machine_id = m.id
+    GROUP BY m.id, m.name, m.machine_type, m.sort_order
     ORDER BY
-      CASE WHEN COALESCE(m.lifecycle_status, 'Activa') = 'Retirada' THEN 1 ELSE 0 END,
       CASE m.machine_type
         WHEN 'Lavadora' THEN 1
         WHEN 'Secadora' THEN 2
         WHEN 'Vending' THEN 3
         ELSE 4
       END,
-      m.machine_id ASC
+      COALESCE(m.sort_order, 0) ASC,
+      m.id ASC
   `).all();
 
-  // 3. Ventas de hoy (o último día con ventas si no hay hoy en UTC)
+  // 3. Ventas de hoy
   const todayRes = await db.prepare(`
     SELECT
       m.machine_type,
       ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS day_eur
     FROM sales_events s
-    JOIN machines m ON m.machine_id = s.machine_id
+    JOIN machines m ON m.id = s.machine_id
     WHERE date(s.occurred_at) = date('now')
     GROUP BY m.machine_type
   `).all();
@@ -158,22 +161,22 @@ async function handleDashboard(env) {
     ORDER BY label ASC
   `).all();
 
-  // 5. Inventario vending (si existe tabla vending_inventory)
+  // 5. Inventario vending (vending_products)
   let vending = [];
   try {
     const invRes = await db.prepare(`
       SELECT
-        m.machine_id,
-        m.machine_name,
+        m.id AS machine_id,
+        m.name AS machine_name,
         COALESCE(m.conn_status, 'En línea') AS conn_status,
-        v.product_name,
-        v.price_eur,
-        v.stock,
-        v.min_stock
+        vp.name AS product_name,
+        vp.price_eur,
+        vp.stock_units AS stock,
+        vp.min_stock_units AS min_stock
       FROM machines m
-      LEFT JOIN vending_inventory v ON v.machine_id = m.machine_id
+      LEFT JOIN vending_products vp ON vp.vending_id = m.id
       WHERE m.machine_type = 'Vending'
-      ORDER BY m.machine_id ASC, v.id ASC
+      ORDER BY COALESCE(m.sort_order, 0) ASC, m.id ASC, vp.id ASC
     `).all();
 
     const map = new Map();
@@ -224,17 +227,17 @@ async function handleReports(searchParams, env) {
     const ym = `${year}-${String(month).padStart(2, "0")}`;
     const res = await db.prepare(`
       SELECT
-        m.machine_name,
+        m.name AS machine_name,
         m.machine_type,
         COALESCE(m.conn_status, 'En línea') AS conn_status,
         COUNT(s.id) AS total_operations,
         ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS total_eur
       FROM machines m
       LEFT JOIN sales_events s
-        ON s.machine_id = m.machine_id
+        ON s.machine_id = m.id
        AND strftime('%Y-%m', s.occurred_at) = ?
-      GROUP BY m.machine_id, m.machine_name, m.machine_type, m.conn_status
-      ORDER BY m.machine_id ASC
+      GROUP BY m.id, m.name, m.machine_type, m.conn_status, m.sort_order
+      ORDER BY COALESCE(m.sort_order, 0) ASC, m.id ASC
     `).bind(ym).all();
 
     const headers = ["machine_name", "machine_type", "conn_status", "total_operations", "total_eur"];
@@ -262,17 +265,17 @@ async function handleReports(searchParams, env) {
     const y = String(year);
     const res = await db.prepare(`
       SELECT
-        m.machine_name,
+        m.name AS machine_name,
         m.machine_type,
         COALESCE(m.conn_status, 'En línea') AS conn_status,
         COUNT(s.id) AS total_operations,
         ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS total_eur
       FROM machines m
       LEFT JOIN sales_events s
-        ON s.machine_id = m.machine_id
+        ON s.machine_id = m.id
        AND strftime('%Y', s.occurred_at) = ?
-      GROUP BY m.machine_id, m.machine_name, m.machine_type, m.conn_status
-      ORDER BY m.machine_id ASC
+      GROUP BY m.id, m.name, m.machine_type, m.conn_status, m.sort_order
+      ORDER BY COALESCE(m.sort_order, 0) ASC, m.id ASC
     `).bind(y).all();
 
     const headers = ["machine_name", "machine_type", "conn_status", "total_operations", "total_eur"];
@@ -300,8 +303,8 @@ async function handleReports(searchParams, env) {
   const years = ["2020", "2021", "2022", "2023", "2024", "2025", "2026"];
   const res = await db.prepare(`
     SELECT
-      m.machine_id,
-      m.machine_name,
+      m.id AS machine_id,
+      m.name AS machine_name,
       m.machine_type,
       COALESCE(m.conn_status, 'En línea') AS conn_status,
       COUNT(s.id) AS total_operations,
@@ -314,9 +317,9 @@ async function handleReports(searchParams, env) {
       ROUND(COALESCE(SUM(CASE WHEN strftime('%Y', s.occurred_at) = '2026' THEN s.amount_eur ELSE 0 END), 0), 2) AS eur_2026,
       ROUND(COALESCE(SUM(s.amount_eur), 0), 2) AS total_eur
     FROM machines m
-    LEFT JOIN sales_events s ON s.machine_id = m.machine_id
-    GROUP BY m.machine_id, m.machine_name, m.machine_type, m.conn_status
-    ORDER BY m.machine_id ASC
+    LEFT JOIN sales_events s ON s.machine_id = m.id
+    GROUP BY m.id, m.name, m.machine_type, m.conn_status, m.sort_order
+    ORDER BY COALESCE(m.sort_order, 0) ASC, m.id ASC
   `).all();
 
   const headers = [
