@@ -6,7 +6,7 @@
   <title>Lavandería Cleo — Panel de Control</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    tailwind.config = { darkMode: "class" }; 
+    tailwind.config = { darkMode: "class" };
   </script>
   <style>
     .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -95,4 +95,460 @@
 
           <div class="flex flex-wrap gap-1.5 mt-3">
             <button data-range="week" onclick="setRange('week')" class="range-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 cursor-pointer">Semana</button>
-            <button data-range="month" onclick="setRange('month')" class="range-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate
+            <button data-range="month" onclick="setRange('month')" class="range-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 cursor-pointer">Mes</button>
+            <button data-range="year" onclick="setRange('year')" class="range-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 cursor-pointer">Año</button>
+            <button data-range="all" onclick="setRange('all')" class="range-btn px-3 py-1 rounded-lg text-xs font-medium bg-sky-600 text-white cursor-pointer">Desde el inicio</button>
+          </div>
+
+          <div class="mt-4 flex items-baseline justify-between gap-2">
+            <span id="evolution-label" class="text-xs text-slate-500 dark:text-slate-400">Acumulado — Desde el inicio</span>
+            <span id="evolution-total" class="text-lg font-bold tabular-nums text-sky-600 dark:text-sky-400">0,00 €</span>
+          </div>
+
+          <div class="relative mt-3 h-64 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 p-2">
+            <canvas id="evolution-canvas" class="w-full h-full block"></canvas>
+            <div id="chart-tooltip"
+              class="pointer-events-none hidden absolute z-10 px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs shadow-lg tabular-nums">
+            </div>
+          </div>
+        </div>
+        <p id="evolution-meta" class="mt-3 text-xs text-slate-500 dark:text-slate-400">
+          Serie histórica 2020–2026 con trazabilidad en D1.
+        </p>
+      </section>
+
+      <!-- Inventario Vending -->
+      <section class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Inventario Vending</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Máx. 60 productos por vending machine</p>
+          </div>
+        </div>
+        <div id="vending-list" class="mt-4 space-y-4 max-h-[430px] overflow-y-auto pr-1"></div>
+      </section>
+    </main>
+
+    <footer id="footer-sync" class="text-center text-xs text-slate-500 dark:text-slate-400 pb-2">
+      Conectado a Cloudflare D1 · Última sincronización: --:--:--
+    </footer>
+  </div>
+
+  <!-- Modal Generar reportes -->
+  <div id="report-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-semibold">Generar reportes</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Selecciona el alcance del reporte simplificado</p>
+        </div>
+        <button type="button" onclick="closeReportModal()" aria-label="Cerrar"
+          class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-lg cursor-pointer">
+          &times;
+        </button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <!-- Por mes -->
+        <label class="flex items-center gap-2.5 font-medium cursor-pointer">
+          <input type="radio" name="reportMode" value="month" checked onchange="toggleReportInputs()" class="accent-sky-600" />
+          <span>Por mes</span>
+        </label>
+        <div id="report-month-inputs" class="grid grid-cols-2 gap-2 pl-6">
+          <select id="report-month" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            <option value="01">Enero</option>
+            <option value="02">Febrero</option>
+            <option value="03">Marzo</option>
+            <option value="04">Abril</option>
+            <option value="05">Mayo</option>
+            <option value="06">Junio</option>
+            <option value="07">Julio</option>
+            <option value="08">Agosto</option>
+            <option value="09">Septiembre</option>
+            <option value="10">Octubre</option>
+            <option value="11">Noviembre</option>
+            <option value="12" selected>Diciembre</option>
+          </select>
+          <select id="report-month-year" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            <option value="2020">2020</option>
+            <option value="2021">2021</option>
+            <option value="2022">2022</option>
+            <option value="2023">2023</option>
+            <option value="2024">2024</option>
+            <option value="2025">2025</option>
+            <option value="2026" selected>2026</option>
+          </select>
+        </div>
+
+        <!-- Por año completo -->
+        <label class="flex items-center gap-2.5 font-medium cursor-pointer pt-1">
+          <input type="radio" name="reportMode" value="year" onchange="toggleReportInputs()" class="accent-sky-600" />
+          <span>Por año completo</span>
+        </label>
+        <div id="report-year-inputs" class="pl-6 hidden">
+          <select id="report-year" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            <option value="2020">2020</option>
+            <option value="2021">2021</option>
+            <option value="2022">2022</option>
+            <option value="2023">2023</option>
+            <option value="2024">2024</option>
+            <option value="2025">2025</option>
+            <option value="2026" selected>2026</option>
+          </select>
+        </div>
+
+        <!-- Total -->
+        <label class="flex items-center gap-2.5 font-medium cursor-pointer pt-1">
+          <input type="radio" name="reportMode" value="total" onchange="toggleReportInputs()" class="accent-sky-600" />
+          <span>Total (ventas año por año y total)</span>
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <button type="button" onclick="closeReportModal()"
+          class="px-3.5 py-2 rounded-lg text-sm border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+          Cancelar
+        </button>
+        <button type="button" onclick="downloadSelectedReport()"
+          class="px-4 py-2 rounded-lg text-sm font-medium bg-sky-600 hover:bg-sky-700 text-white cursor-pointer">
+          Descargar CSV
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentRange = "all";
+    let dashboardCache = null;
+    let chartPoints = [];
+
+    const eurFormatter = new Intl.NumberFormat("es-ES", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+    function formatEur(num) {
+      const val = Number(num || 0);
+      return `${eurFormatter.format(val)} €`;
+    }
+
+    function toggleDarkMode() {
+      const html = document.documentElement;
+      html.classList.toggle("dark");
+      localStorage.setItem("cleo_theme", html.classList.contains("dark") ? "dark" : "light");
+      if (dashboardCache) renderEvolutionChart(dashboardCache);
+    }
+
+    (function initTheme() {
+      if (localStorage.getItem("cleo_theme") === "dark") {
+        document.documentElement.classList.add("dark");
+      }
+    })();
+
+    function openReportModal() {
+      const modal = document.getElementById("report-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      toggleReportInputs();
+    }
+
+    function closeReportModal() {
+      const modal = document.getElementById("report-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function toggleReportInputs() {
+      const mode = document.querySelector('input[name="reportMode"]:checked').value;
+      document.getElementById("report-month-inputs").classList.toggle("hidden", mode !== "month");
+      document.getElementById("report-year-inputs").classList.toggle("hidden", mode !== "year");
+    }
+
+    function downloadSelectedReport() {
+      const mode = document.querySelector('input[name="reportMode"]:checked').value;
+      const params = new URLSearchParams({ format: "csv", mode });
+
+      if (mode === "month") {
+        params.set("month", document.getElementById("report-month").value);
+        params.set("year", document.getElementById("report-month-year").value);
+      } else if (mode === "year") {
+        params.set("year", document.getElementById("report-year").value);
+      }
+
+      window.location.href = `/api/reports?${params.toString()}`;
+      closeReportModal();
+    }
+
+    function setRange(range) {
+      currentRange = range;
+      document.querySelectorAll(".range-btn").forEach((btn) => {
+        const active = btn.dataset.range === range;
+        btn.className = active
+          ? "range-btn px-3 py-1 rounded-lg text-xs font-medium bg-sky-600 text-white cursor-pointer"
+          : "range-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 cursor-pointer";
+      });
+      if (dashboardCache) renderEvolution(dashboardCache);
+    }
+
+    async function loadDashboard() {
+      const btn = document.getElementById("btn-refresh");
+      btn.disabled = true;
+      btn.textContent = "Actualizando...";
+      try {
+        const res = await fetch("/api/dashboard", { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        dashboardCache = data;
+
+        document.getElementById("kpi-today-total").textContent = formatEur(data.today?.total);
+        document.getElementById("kpi-today-laundry").textContent = formatEur(data.today?.laundryAndDryers);
+        document.getElementById("kpi-today-vending").textContent = formatEur(data.today?.vending);
+
+        const totalMachinesEur = Number(data.totalHistoricalEur || 0);
+        document.getElementById("reconciliation-badge").textContent = formatEur(totalMachinesEur);
+
+        renderMonthlyBars(data.monthlyByMachine || []);
+        renderEvolution(data);
+        renderVendingInventory(data.vending || []);
+
+        const nowStr = new Date().toLocaleTimeString("es-ES", { hour12: false });
+        document.getElementById("footer-sync").textContent =
+          `Conectado a Cloudflare D1 · Última sincronización: ${nowStr}`;
+      } catch (err) {
+        console.error(err);
+        document.getElementById("sync-status").textContent =
+          `Error al sincronizar con D1: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Actualizar D1";
+      }
+    }
+
+    function renderMonthlyBars(items) {
+      const container = document.getElementById("monthly-bars");
+      if (!items.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400">Sin ventas registradas en el mes.</p>`;
+        return;
+      }
+      const maxVal = Math.max(...items.map((i) => Number(i.month_eur || 0)), 1);
+
+      container.innerHTML = items.map((m) => {
+        const val = Number(m.month_eur || 0);
+        const pct = Math.max(0, Math.min(100, (val / maxVal) * 100));
+        let barColor = "bg-sky-500";
+        if (m.lifecycle_status === "Retirada") barColor = "bg-slate-400";
+        else if (m.machine_type === "Secadora") barColor = "bg-indigo-500";
+        else if (m.machine_type === "Vending") barColor = "bg-emerald-500";
+
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium truncate">${escapeHtml(m.machine_name)}</span>
+              <span class="tabular-nums text-slate-500 dark:text-slate-400">${formatEur(val)}</span>
+            </div>
+            <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderEvolution(data) {
+      const seriesMap = {
+        week: { label: "Acumulado — Últimos 7 días", points: data.series?.week || [] },
+        month: { label: "Acumulado — Mes actual", points: data.series?.month || [] },
+        year: { label: "Acumulado — Año (2026)", points: data.series?.year || [] },
+        all: { label: "Acumulado — Desde el inicio", points: data.series?.all || [] }
+      };
+
+      const selected = seriesMap[currentRange] || seriesMap.all;
+      const sum = selected.points.reduce((acc, p) => acc + Number(p.value || 0), 0);
+      const roundedSum = Math.round(sum * 100) / 100;
+
+      document.getElementById("evolution-label").textContent = selected.label;
+      document.getElementById("evolution-total").textContent = formatEur(roundedSum);
+      renderEvolutionChart(selected.points);
+    }
+
+    function renderEvolutionChart(points) {
+      const canvas = document.getElementById("evolution-canvas");
+      const ctx = canvas.getContext("2d");
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = rect.width;
+      const h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+      chartPoints = [];
+
+      if (!points || !points.length) return;
+
+      const isDark = document.documentElement.classList.contains("dark");
+      const padLeft = 46;
+      const padRight = 14;
+      const padTop = 14;
+      const padBottom = 26;
+      const plotW = Math.max(10, w - padLeft - padRight);
+      const plotH = Math.max(10, h - padTop - padBottom);
+
+      const values = points.map((p) => Number(p.value || 0));
+      const maxV = Math.max(...values, 10);
+      const minV = 0;
+
+      // Grid horizontal
+      ctx.strokeStyle = isDark ? "rgba(148,163,184,0.14)" : "rgba(15,23,42,0.08)";
+      ctx.fillStyle = isDark ? "#94a3b8" : "#64748b";
+      ctx.font = "10px system-ui, sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      const steps = 4;
+      for (let i = 0; i <= steps; i++) {
+        const ratio = i / steps;
+        const y = padTop + plotH - ratio * plotH;
+        const val = minV + ratio * (maxV - minV);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(w - padRight, y);
+        ctx.stroke();
+        ctx.fillText(Math.round(val).toLocaleString("es-ES"), padLeft - 6, y);
+      }
+
+      // Coordenadas de puntos
+      const coords = points.map((p, idx) => {
+        const x = points.length === 1
+          ? padLeft + plotW / 2
+          : padLeft + (idx / (points.length - 1)) * plotW;
+        const val = Number(p.value || 0);
+        const y = padTop + plotH - ((val - minV) / (maxV - minV)) * plotH;
+        return { x, y, label: p.label, value: val };
+      });
+      chartPoints = coords;
+
+      // Área bajo la curva
+      ctx.beginPath();
+      ctx.moveTo(coords[0].x, padTop + plotH);
+      coords.forEach((c) => ctx.lineTo(c.x, c.y));
+      ctx.lineTo(coords[coords.length - 1].x, padTop + plotH);
+      ctx.closePath();
+      ctx.fillStyle = isDark ? "rgba(14,165,233,0.18)" : "rgba(14,165,233,0.14)";
+      ctx.fill();
+
+      // Línea principal
+      ctx.beginPath();
+      coords.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Etiquetas eje X
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = isDark ? "#94a3b8" : "#64748b";
+      coords.forEach((c, idx) => {
+        if (coords.length <= 12 || idx % Math.ceil(coords.length / 7) === 0 || idx === coords.length - 1) {
+          ctx.fillText(String(c.label), c.x, padTop + plotH + 6);
+        }
+      });
+    }
+
+    (function bindTooltip() {
+      const canvas = document.getElementById("evolution-canvas");
+      const tooltip = document.getElementById("chart-tooltip");
+
+      canvas.addEventListener("mousemove", (e) => {
+        if (!chartPoints.length) return;
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        let nearest = null;
+        let bestDist = 28;
+        for (const pt of chartPoints) {
+          const d = Math.hypot(pt.x - mx, pt.y - my);
+          if (d < bestDist) {
+            bestDist = d;
+            nearest = pt;
+          }
+        }
+
+        if (!nearest) {
+          tooltip.classList.add("hidden");
+          return;
+        }
+
+        tooltip.innerHTML = `<div class="font-semibold">${escapeHtml(nearest.label)}</div><div>${formatEur(nearest.value)}</div>`;
+        tooltip.style.left = `${Math.min(rect.width - 110, Math.max(8, nearest.x + 10))}px`;
+        tooltip.style.top = `${Math.max(8, nearest.y - 28)}px`;
+        tooltip.classList.remove("hidden");
+      });
+
+      canvas.addEventListener("mouseleave", () => tooltip.classList.add("hidden"));
+    })();
+
+    function renderVendingInventory(vendingMachines) {
+      const container = document.getElementById("vending-list");
+      if (!vendingMachines.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400">No hay máquinas vending configuradas.</p>`;
+        return;
+      }
+
+      container.innerHTML = vendingMachines.map((vm) => {
+        const items = vm.items || [];
+        const totalUnits = items.reduce((s, it) => s + Number(it.stock || 0), 0);
+        const hasLow = items.some((it) => Number(it.stock || 0) < Number(it.min_stock || 0));
+
+        const rowsHtml = items.map((it) => {
+          const stock = Number(it.stock || 0);
+          const minStock = Number(it.min_stock || 0);
+          const low = stock < minStock;
+          return `
+            <div class="flex items-center justify-between gap-2 rounded-xl border ${low ? "border-rose-300 bg-rose-50/60 dark:bg-rose-950/25" : "border-slate-100 dark:border-slate-800"} p-2.5 text-xs">
+              <div>
+                <p class="font-semibold">${escapeHtml(it.product_name)}</p>
+                <p class="text-slate-500 dark:text-slate-400 tabular-nums">${formatEur(it.price_eur)} · Mínimo: ${minStock} u.</p>
+              </div>
+              <div class="text-right">
+                <span class="font-bold tabular-nums ${low ? "text-rose-600 dark:text-rose-400" : "text-sky-600 dark:text-sky-400"}">${stock} u.</span>
+                <p class="text-[11px] ${low ? "text-rose-600 font-medium" : "text-slate-400"}">${low ? "Ir a rellenar" : "OK"}</p>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold uppercase tracking-wide">${escapeHtml(vm.machine_name)} · ${escapeHtml(vm.conn_status || "En línea")}</span>
+              <span class="tabular-nums text-slate-500">${totalUnits}/60 u.</span>
+            </div>
+            <div class="space-y-2">${rowsHtml}</div>
+            <div class="rounded-lg px-2.5 py-1.5 text-xs ${hasLow ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"}">
+              ${hasLow ? "Hay productos por debajo del mínimo." : "Inventario por encima del mínimo."}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    window.addEventListener("resize", () => {
+      if (dashboardCache) renderEvolution(dashboardCache);
+    });
+
+    loadDashboard();
+  </script>
+</body>
+</html>
