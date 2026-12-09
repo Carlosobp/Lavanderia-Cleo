@@ -408,15 +408,18 @@
         return;
       }
 
+      const MAX_BAR_PX = 160; // altura máxima en píxeles de la barra más alta
       const maxVal = Math.max(...pts.map((p) => Number(p.value || 0)), 1);
       chartEl.innerHTML = pts.map((p) => {
         const val = Number(p.value || 0);
-        const hPct = Math.max(4, Math.round((val / maxVal) * 100));
+        const hPx = Math.max(4, Math.round((val / maxVal) * MAX_BAR_PX));
+        // En "Semana" la etiqueta llega como 2026-12-03; mostramos solo 12-03
+        const label = currentRange === "week" ? String(p.label).slice(5) : p.label;
         return `
-          <div class="flex-1 min-w-0 flex flex-col items-center justify-end h-full gap-1.5">
+          <div class="flex-1 min-w-0 flex flex-col items-center justify-end gap-1.5">
             <span class="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums truncate w-full text-center">${Math.round(val)}</span>
-            <div class="w-full max-w-[32px] rounded-t-md bg-sky-500/85 hover:bg-sky-600 transition-all" style="height: ${hPct}%" title="${p.label}: ${formatEur(val)}"></div>
-            <span class="text-[10px] text-slate-500 dark:text-slate-400 truncate w-full text-center">${p.label}</span>
+            <div class="w-full max-w-[32px] rounded-t-md bg-sky-500/85 hover:bg-sky-600 transition-all" style="height: ${hPx}px" title="${p.label}: ${formatEur(val)}"></div>
+            <span class="text-[10px] text-slate-500 dark:text-slate-400 truncate w-full text-center">${label}</span>
           </div>
         `;
       }).join("");
