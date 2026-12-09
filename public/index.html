@@ -85,6 +85,7 @@
             <button
               type="button"
               id="btn-add-machine"
+              onclick="openMachineModal()"
               title="Agregar máquina"
               aria-label="Agregar máquina"
               class="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 font-semibold transition-colors cursor-pointer shrink-0"
@@ -143,8 +144,21 @@
       <!-- Columna 3: Inventario Vending -->
       <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between">
         <div>
-          <h2 class="text-base font-semibold text-slate-900 dark:text-white">Inventario Vending</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Máx. 60 productos por vending machine</p>
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900 dark:text-white">Inventario Vending</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">60 casillas por máquina · hasta 10 unidades por casilla</p>
+            </div>
+            <button
+              type="button"
+              onclick="openMachineModal()"
+              title="Agregar máquina"
+              aria-label="Agregar máquina"
+              class="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              +
+            </button>
+          </div>
 
           <div id="vending-list" class="space-y-4">
             <p class="text-xs text-slate-400">Cargando inventario...</p>
@@ -246,8 +260,100 @@
     </div>
   </div>
 
+  <!-- Modal Máquina (agregar / editar) -->
+  <div id="machine-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="machine-modal-title" class="text-base font-bold">Agregar máquina</h3>
+        <button type="button" onclick="hideModal('machine-modal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-3 mb-4">
+        <div>
+          <label for="machine-id" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">ID de la máquina (xx-yyyy-zzzz)</label>
+          <input id="machine-id" type="text" inputmode="numeric" autocomplete="off" placeholder="01-2345-6789" oninput="onMachineIdInput()" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm tabular-nums disabled:opacity-60" />
+          <p id="machine-type-label" class="text-xs mt-1 min-h-[1rem]"></p>
+        </div>
+        <div>
+          <label for="machine-name" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Nombre</label>
+          <input id="machine-name" type="text" maxlength="60" autocomplete="off" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm" />
+          <p id="machine-name-hint" class="text-[11px] text-slate-400 mt-1">Si lo dejas vacío se numera automáticamente (Lavadora 1, Secadora 1, Vending 1…).</p>
+        </div>
+        <p id="machine-error" class="text-xs text-red-600 dark:text-red-400 hidden"></p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="hideModal('machine-modal')" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Cancelar</button>
+        <button type="button" id="machine-save" onclick="saveMachine()" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Producto (agregar / editar) -->
+  <div id="product-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-1">
+        <h3 id="product-modal-title" class="text-base font-bold">Agregar producto</h3>
+        <button type="button" onclick="hideModal('product-modal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none cursor-pointer">✕</button>
+      </div>
+      <p id="product-modal-machine" class="text-xs text-slate-500 dark:text-slate-400 mb-4"></p>
+      <div class="space-y-3 mb-4">
+        <div>
+          <label for="product-name" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Nombre del producto</label>
+          <input id="product-name" type="text" maxlength="60" autocomplete="off" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="product-category" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Categoría</label>
+            <select id="product-category" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm"></select>
+          </div>
+          <div>
+            <label for="product-price" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Precio (€)</label>
+            <input id="product-price" type="number" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm tabular-nums" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label for="product-stock" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Stock actual</label>
+            <input id="product-stock" type="number" min="0" max="10" step="1" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm tabular-nums" />
+          </div>
+          <div>
+            <label for="product-min" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Stock mínimo</label>
+            <input id="product-min" type="number" min="0" max="10" step="1" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm tabular-nums" />
+          </div>
+          <div>
+            <label for="product-max" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Stock máximo</label>
+            <input id="product-max" type="number" min="1" max="10" step="1" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm tabular-nums" />
+          </div>
+        </div>
+        <p id="product-error" class="text-xs text-red-600 dark:text-red-400 hidden"></p>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <button type="button" id="product-delete" onclick="askDeleteProduct()" class="px-3.5 py-2 rounded-lg border border-red-300 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-medium cursor-pointer">Eliminar</button>
+        <div class="flex gap-2 ml-auto">
+          <button type="button" onclick="hideModal('product-modal')" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Cancelar</button>
+          <button type="button" id="product-save" onclick="saveProduct()" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmar eliminación -->
+  <div id="confirm-modal" class="fixed inset-0 z-[60] hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm p-6 shadow-xl">
+      <h3 class="text-base font-bold mb-2">¿Eliminar producto?</h3>
+      <p id="confirm-text" class="text-sm text-slate-600 dark:text-slate-300 mb-5"></p>
+      <p id="confirm-error" class="text-xs text-red-600 dark:text-red-400 mb-3 hidden"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="hideModal('confirm-modal')" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Cancelar</button>
+        <button type="button" id="confirm-continue" onclick="deleteProduct()" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50">Continuar</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let dashboardData = null;
+    const MAX_SLOTS = 60;
+    const SLOT_CAPACITY = 10;
+    const PENCIL_SVG = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>`;
     let currentRange = "all";
 
     const rangeLabels = {
@@ -355,7 +461,9 @@
             <button
               type="button"
               title="Editar máquina"
-              aria-label="Editar ${m.machine_name}"
+              aria-label="Editar ${escapeHtml(m.machine_name)}"
+              data-action="edit-machine"
+              data-machine-id="${escapeHtml(m.machine_id)}"
               class="btn-edit-machine self-center w-7 h-7 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer shrink-0"
             >
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -370,7 +478,7 @@
 
             <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
               <div class="flex items-center justify-between gap-2 text-xs mb-1">
-                <span class="font-medium text-slate-800 dark:text-slate-200 truncate">${m.machine_name}</span>
+                <span class="font-medium text-slate-800 dark:text-slate-200 truncate">${escapeHtml(m.machine_name)}</span>
                 <span class="text-slate-600 dark:text-slate-400 tabular-nums shrink-0">${formatEur(amount)}</span>
               </div>
               <div class="w-full h-2.5 rounded-full bg-slate-200/80 dark:bg-slate-700 overflow-hidden">
@@ -428,33 +536,57 @@
     function renderVending(vendingList) {
       const el = document.getElementById("vending-list");
       if (!vendingList || vendingList.length === 0) {
-        el.innerHTML = `<p class="text-xs text-slate-400">Sin productos configurados en vending_products.</p>`;
+        el.innerHTML = `<p class="text-xs text-slate-400">No hay máquinas vending registradas.</p>`;
         return;
       }
 
+      const smallBtn = "h-6 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+      const pencilBtn = "w-6 h-6 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer shrink-0";
+
       el.innerHTML = vendingList.map((vm) => {
-        const itemsHtml = (vm.items || []).map((it) => {
-          const isLow = Number(it.stock) <= Number(it.min_stock);
+        const items = vm.items || [];
+        const isFull = items.length >= MAX_SLOTS;
+
+        const itemsHtml = items.map((it) => {
+          const stock = Number(it.stock);
+          const max = Number(it.max_stock);
+          const isLow = stock <= Number(it.min_stock);
+          const pid = escapeHtml(it.product_id);
           return `
-            <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
-              <span class="text-slate-700 dark:text-slate-300 truncate pr-2">${it.product_name}</span>
-              <div class="flex items-center gap-2 shrink-0 tabular-nums">
-                <span class="text-slate-500 dark:text-slate-400">${formatEur(it.price_eur)}</span>
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${isLow ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"}">
-                  ${it.stock} ud
-                </span>
+            <div class="flex items-center gap-1.5 text-xs py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
+              <button type="button" data-action="edit-product" data-product-id="${pid}" title="Editar producto" aria-label="Editar ${escapeHtml(it.product_name)}" class="${pencilBtn}">
+                ${PENCIL_SVG}
+              </button>
+              <span class="flex-1 min-w-0 truncate text-slate-700 dark:text-slate-300" title="${escapeHtml(it.category_name)}">${escapeHtml(it.product_name)}</span>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-action="refill" data-product-id="${pid}" ${stock >= max ? "disabled" : ""} title="Rellenar hasta ${max}" class="${smallBtn} px-1.5 text-[11px]">Rellenar</button>
+                <button type="button" data-action="dec" data-product-id="${pid}" ${stock <= 0 ? "disabled" : ""} title="Quitar una unidad" aria-label="Quitar una unidad" class="${smallBtn} w-6">−</button>
+                <button type="button" data-action="inc" data-product-id="${pid}" ${stock >= max ? "disabled" : ""} title="Añadir una unidad" aria-label="Añadir una unidad" class="${smallBtn} w-6">+</button>
               </div>
+              <span class="text-slate-500 dark:text-slate-400 tabular-nums shrink-0 w-12 text-right">${formatEur(it.price_eur)}</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[11px] font-medium tabular-nums shrink-0 ${isLow ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"}">
+                ${stock}/${max}
+              </span>
             </div>
           `;
         }).join("");
 
+        const mid = escapeHtml(vm.machine_id);
         return `
           <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">${vm.machine_name}</span>
-              <span class="text-[11px] text-slate-400">${vm.conn_status}</span>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-1 min-w-0">
+                <button type="button" data-action="edit-machine" data-machine-id="${mid}" title="Editar máquina" aria-label="Editar ${escapeHtml(vm.machine_name)}" class="${pencilBtn}">
+                  ${PENCIL_SVG}
+                </button>
+                <span class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">${escapeHtml(vm.machine_name)}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-[11px] text-slate-400">${escapeHtml(vm.conn_status)} · ${items.length}/${MAX_SLOTS}</span>
+                <button type="button" data-action="add-product" data-machine-id="${mid}" ${isFull ? "disabled" : ""} title="${isFull ? "Máquina llena (60 casillas)" : "Agregar producto"}" aria-label="Agregar producto" class="${smallBtn} w-6">+</button>
+              </div>
             </div>
-            <div>${itemsHtml || `<p class="text-xs text-slate-400">Sin artículos</p>`}</div>
+            <div>${itemsHtml || `<p class="text-xs text-slate-400">Sin productos. Usa + para agregar uno.</p>`}</div>
           </div>
         `;
       }).join("");
@@ -555,6 +687,307 @@
       doc.save(payload.filename.replace(/\.csv$/i, ".pdf"));
       closeReportModal();
     }
+
+    // ================= Edición de máquinas y productos =================
+
+    const TYPE_BY_DIGIT = { "0": "Lavadora", "1": "Secadora", "2": "Vending" };
+    let editingMachineId = null;
+    let editingProductId = null;
+    let productMachineId = null;
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function hideModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function showError(id, message) {
+      const el = document.getElementById(id);
+      el.textContent = message || "";
+      el.classList.toggle("hidden", !message);
+    }
+
+    async function api(url, method, body) {
+      const res = await fetch(url, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined
+      });
+      let data = null;
+      try { data = await res.json(); } catch (_) {}
+      if (!res.ok) throw new Error(data?.error || `Error HTTP ${res.status}`);
+      return data;
+    }
+
+    function findMachine(machineId) {
+      const fromMonthly = (dashboardData?.monthlyByMachine || []).find((m) => m.machine_id === machineId);
+      if (fromMonthly) return fromMonthly;
+      return (dashboardData?.vending || []).find((m) => m.machine_id === machineId) || null;
+    }
+
+    function findVending(machineId) {
+      return (dashboardData?.vending || []).find((v) => v.machine_id === machineId) || null;
+    }
+
+    function findProduct(productId) {
+      for (const vm of dashboardData?.vending || []) {
+        const item = (vm.items || []).find((it) => it.product_id === productId);
+        if (item) return { vm, item };
+      }
+      return null;
+    }
+
+    // ---------- Modal de máquina ----------
+
+    function formatMachineId(raw) {
+      const d = String(raw || "").replace(/\D/g, "").slice(0, 10);
+      let out = d.slice(0, 2);
+      if (d.length > 2) out += "-" + d.slice(2, 6);
+      if (d.length > 6) out += "-" + d.slice(6, 10);
+      return out;
+    }
+
+    function onMachineIdInput() {
+      const input = document.getElementById("machine-id");
+      input.value = formatMachineId(input.value);
+      const label = document.getElementById("machine-type-label");
+      const first = input.value[0];
+      if (!first) {
+        label.textContent = "";
+        label.className = "text-xs mt-1 min-h-[1rem]";
+      } else if (TYPE_BY_DIGIT[first]) {
+        label.textContent = `Tipo: ${TYPE_BY_DIGIT[first]}`;
+        label.className = "text-xs mt-1 min-h-[1rem] font-medium text-sky-600 dark:text-sky-400";
+      } else {
+        label.textContent = "El ID debe empezar por 0 (Lavadora), 1 (Secadora) o 2 (Vending).";
+        label.className = "text-xs mt-1 min-h-[1rem] text-red-600 dark:text-red-400";
+      }
+    }
+
+    function openMachineModal(machineId) {
+      editingMachineId = machineId || null;
+      const idInput = document.getElementById("machine-id");
+      const nameInput = document.getElementById("machine-name");
+      const label = document.getElementById("machine-type-label");
+      showError("machine-error", "");
+
+      if (editingMachineId) {
+        const m = findMachine(editingMachineId);
+        document.getElementById("machine-modal-title").textContent = "Editar máquina";
+        idInput.value = editingMachineId;
+        idInput.disabled = true;
+        nameInput.value = m?.machine_name || "";
+        label.textContent = m?.machine_type ? `Tipo: ${m.machine_type} · el ID no se puede cambiar` : "";
+        label.className = "text-xs mt-1 min-h-[1rem] text-slate-500 dark:text-slate-400";
+        document.getElementById("machine-name-hint").classList.add("hidden");
+      } else {
+        document.getElementById("machine-modal-title").textContent = "Agregar máquina";
+        idInput.value = "";
+        idInput.disabled = false;
+        nameInput.value = "";
+        label.textContent = "";
+        document.getElementById("machine-name-hint").classList.remove("hidden");
+      }
+
+      showModal("machine-modal");
+      (editingMachineId ? nameInput : idInput).focus();
+    }
+
+    async function saveMachine() {
+      const btn = document.getElementById("machine-save");
+      const id = document.getElementById("machine-id").value.trim();
+      const name = document.getElementById("machine-name").value.trim();
+      showError("machine-error", "");
+
+      if (editingMachineId) {
+        if (!name) return showError("machine-error", "El nombre no puede estar vacío.");
+      } else {
+        if (!/^\d{2}-\d{4}-\d{4}$/.test(id)) return showError("machine-error", "El ID debe tener 10 dígitos con el formato xx-yyyy-zzzz.");
+        if (!TYPE_BY_DIGIT[id[0]]) return showError("machine-error", "El ID debe empezar por 0, 1 o 2.");
+      }
+
+      btn.disabled = true;
+      try {
+        if (editingMachineId) {
+          await api(`/api/machines/${encodeURIComponent(editingMachineId)}`, "PUT", { name });
+        } else {
+          await api("/api/machines", "POST", { id, name });
+        }
+        hideModal("machine-modal");
+        await loadDashboard();
+      } catch (err) {
+        showError("machine-error", err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ---------- Modal de producto ----------
+
+    function fillCategorySelect(vm, selectedId) {
+      const select = document.getElementById("product-category");
+      const cats = vm?.categories || [];
+      if (!cats.length) {
+        select.innerHTML = `<option value="">General (se creará)</option>`;
+        return;
+      }
+      select.innerHTML = cats
+        .map((c) => `<option value="${escapeHtml(c.id)}" ${c.id === selectedId ? "selected" : ""}>${escapeHtml(c.name)}</option>`)
+        .join("");
+    }
+
+    function openProductModal(machineId, productId) {
+      editingProductId = productId || null;
+      showError("product-error", "");
+      let vm, item = null;
+
+      if (editingProductId) {
+        const found = findProduct(editingProductId);
+        if (!found) return;
+        vm = found.vm;
+        item = found.item;
+      } else {
+        vm = findVending(machineId);
+        if ((vm?.items || []).length >= MAX_SLOTS) return;
+      }
+      productMachineId = vm?.machine_id || machineId;
+
+      document.getElementById("product-modal-title").textContent = item ? "Editar producto" : "Agregar producto";
+      document.getElementById("product-modal-machine").textContent = `Máquina: ${vm?.machine_name || ""}`;
+      document.getElementById("product-name").value = item?.product_name || "";
+      document.getElementById("product-price").value = item ? Number(item.price_eur).toFixed(2) : "";
+      document.getElementById("product-stock").value = item ? item.stock : 0;
+      document.getElementById("product-min").value = item ? item.min_stock : 0;
+      document.getElementById("product-max").value = item ? item.max_stock : SLOT_CAPACITY;
+      fillCategorySelect(vm, item?.category_id);
+      document.getElementById("product-delete").classList.toggle("hidden", !item);
+
+      showModal("product-modal");
+      document.getElementById("product-name").focus();
+    }
+
+    function readProductForm() {
+      const name = document.getElementById("product-name").value.trim();
+      const priceRaw = document.getElementById("product-price").value.replace(",", ".");
+      const price = Number(priceRaw);
+      const stock = Number(document.getElementById("product-stock").value);
+      const min = Number(document.getElementById("product-min").value);
+      const max = Number(document.getElementById("product-max").value);
+
+      if (!name) throw new Error("Escribe el nombre del producto.");
+      if (priceRaw === "" || !Number.isFinite(price) || price < 0) throw new Error("Escribe un precio válido.");
+      if (!Number.isInteger(max) || max < 1 || max > SLOT_CAPACITY) throw new Error(`El stock máximo debe estar entre 1 y ${SLOT_CAPACITY}.`);
+      if (!Number.isInteger(stock) || stock < 0 || stock > max) throw new Error("El stock actual debe estar entre 0 y el stock máximo.");
+      if (!Number.isInteger(min) || min < 0 || min > max) throw new Error("El stock mínimo debe estar entre 0 y el stock máximo.");
+
+      return {
+        name,
+        price_eur: price,
+        stock_units: stock,
+        min_stock_units: min,
+        max_stock_units: max,
+        category_id: document.getElementById("product-category").value
+      };
+    }
+
+    async function saveProduct() {
+      const btn = document.getElementById("product-save");
+      showError("product-error", "");
+      let payload;
+      try {
+        payload = readProductForm();
+      } catch (err) {
+        return showError("product-error", err.message);
+      }
+
+      btn.disabled = true;
+      try {
+        if (editingProductId) {
+          await api(`/api/products/${encodeURIComponent(editingProductId)}`, "PUT", payload);
+        } else {
+          await api(`/api/vending/${encodeURIComponent(productMachineId)}/products`, "POST", payload);
+        }
+        hideModal("product-modal");
+        await loadDashboard();
+      } catch (err) {
+        showError("product-error", err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function askDeleteProduct() {
+      if (!editingProductId) return;
+      const found = findProduct(editingProductId);
+      const name = found?.item?.product_name || "este producto";
+      document.getElementById("confirm-text").textContent =
+        `Vas a eliminar "${name}". Este cambio es permanente y no se puede deshacer. ¿Deseas continuar?`;
+      showError("confirm-error", "");
+      showModal("confirm-modal");
+    }
+
+    async function deleteProduct() {
+      const btn = document.getElementById("confirm-continue");
+      btn.disabled = true;
+      try {
+        await api(`/api/products/${encodeURIComponent(editingProductId)}`, "DELETE");
+        hideModal("confirm-modal");
+        hideModal("product-modal");
+        await loadDashboard();
+      } catch (err) {
+        showError("confirm-error", err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function adjustStock(productId, action, btn) {
+      btn.disabled = true;
+      try {
+        await api(`/api/products/${encodeURIComponent(productId)}/adjust`, "POST", { action });
+        await loadDashboard();
+      } catch (err) {
+        alert(`No se pudo actualizar el stock: ${err.message}`);
+        btn.disabled = false;
+      }
+    }
+
+    // Un solo manejador para todos los botones con data-action
+    document.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-action]");
+      if (!btn || btn.disabled) return;
+      const { action, machineId, productId } = btn.dataset;
+
+      if (action === "edit-machine") openMachineModal(machineId);
+      else if (action === "add-product") openProductModal(machineId);
+      else if (action === "edit-product") openProductModal(null, productId);
+      else if (action === "inc" || action === "dec" || action === "refill") adjustStock(productId, action, btn);
+    });
+
+    // Cerrar modales con la tecla Escape
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      // Cierra solo el modal que está encima
+      const openId = ["confirm-modal", "product-modal", "machine-modal", "report-modal"]
+        .find((id) => !document.getElementById(id).classList.contains("hidden"));
+      if (openId === "report-modal") closeReportModal();
+      else if (openId) hideModal(openId);
+    });
 
     initTheme();
     loadDashboard();
