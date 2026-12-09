@@ -1,7 +1,7 @@
 export default {
   async fetch(request, env) {
     try {
-      const url = new URL(request.url);
+      const url = new URL(request.url);º
       const { pathname, searchParams } = url;
 
       if (pathname === "/api/dashboard" && request.method === "GET") {
@@ -12,9 +12,39 @@ export default {
         return await handleReports(searchParams, env);
       }
 
+      // --- Máquinas ---
+      if (pathname === "/api/machines" && request.method === "POST") {
+        return await createMachine(request, env);
+      }
+
+      let match = pathname.match(/^\/api\/machines\/([^/]+)$/);
+      if (match && request.method === "PUT") {
+        return await updateMachine(decodeURIComponent(match[1]), request, env);
+      }
+
+      // --- Productos de vending ---
+      match = pathname.match(/^\/api\/vending\/([^/]+)\/products$/);
+      if (match && request.method === "POST") {
+        return await createProduct(decodeURIComponent(match[1]), request, env);
+      }
+
+      match = pathname.match(/^\/api\/products\/([^/]+)\/adjust$/);
+      if (match && request.method === "POST") {
+        return await adjustProduct(decodeURIComponent(match[1]), request, env);
+      }
+
+      match = pathname.match(/^\/api\/products\/([^/]+)$/);
+      if (match && request.method === "PUT") {
+        return await updateProduct(decodeURIComponent(match[1]), request, env);
+      }
+      if (match && request.method === "DELETE") {
+        return await deleteProduct(decodeURIComponent(match[1]), env);
+      }
+
       return new Response("Not Found", { status: 404 });
     } catch (err) {
-      return jsonResponse({ error: err.message }, 500);
+      const status = err instanceof HttpError ? err.status : 500;
+      return jsonResponse({ error: err.message }, status);
     }
   }
 };
@@ -170,14 +200,25 @@ async function handleDashboard(env) {
         m.id AS machine_id,
         m.name AS machine_name,
         COALESCE(m.conn_status, 'En línea') AS conn_status,
+        vp.id AS product_id,
         vp.name AS product_name,
         vp.price_eur,
         vp.stock_units AS stock,
-        vp.min_stock_units AS min_stock
+        vp.min_stock_units AS min_stock,
+        vp.max_stock_units AS max_stock,
+        vp.category_id,
+        vc.name AS category_name
       FROM machines m
       LEFT JOIN vending_products vp ON vp.vending_id = m.id
+      LEFT JOIN vending_categories vc ON vc.id = vp.category_id
       WHERE m.machine_type = 'Vending'
-      ORDER BY COALESCE(m.sort_order, 0) ASC, m.id ASC, vp.id ASC
+      ORDER BY COALESCE(m.sort_order, 0) ASC, m.id ASC, COALESCE(vc.sort_order, 0) ASC, vp.name ASC, vp.id ASC
+    `).all();
+
+    const catRes = await db.prepare(`
+      SELECT id, vending_id, name
+      FROM vending_categories
+      ORDER BY vending_id ASC, COALESCE(sort_order, 0) ASC, name ASC
     `).all();
 
     const map = new Map();
@@ -187,16 +228,26 @@ async function handleDashboard(env) {
           machine_id: r.machine_id,
           machine_name: r.machine_name,
           conn_status: r.conn_status,
+          categories: [],
           items: []
         });
       }
-      if (r.product_name) {
+      if (r.product_id) {
         map.get(r.machine_id).items.push({
+          product_id: r.product_id,
           product_name: r.product_name,
           price_eur: Number(r.price_eur || 0),
           stock: Number(r.stock || 0),
-          min_stock: Number(r.min_stock || 0)
+          min_stock: Number(r.min_stock || 0),
+          max_stock: Number(r.max_stock || SLOT_CAPACITY),
+          category_id: r.category_id,
+          category_name: r.category_name || ""
         });
+      }
+    }
+    for (const c of catRes.results || []) {
+      if (map.has(c.vending_id)) {
+        map.get(c.vending_id).categories.push({ id: c.id, name: c.name });
       }
     }
     vending = Array.from(map.values());
@@ -393,4 +444,266 @@ async function handleReports(searchParams, env) {
     rows,
     format
   );
+}
+
+
+// ======================================================================
+// Edición de máquinas y productos de vending
+// ======================================================================
+
+const MAX_SLOTS = 60;      // casillas (productos distintos) por máquina vending
+const SLOT_CAPACITY = 10;  // unidades máximas por casilla
+
+const TYPE_BY_DIGIT = { "0": "Lavadora", "1": "Secadora", "2": "Vending" };
+const NUM_PREFIX = { Lavadora: "L#", Secadora: "S#", Vending: "#" };
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function readJson(request) {
+  try {
+    return await request.json();
+  } catch (_) {
+    throw new HttpError(400, "El cuerpo de la petición no es JSON válido.");
+  }
+}
+
+function toInt(value) {
+  const n = Number(value);
+  return Number.isInteger(n) ? n : null;
+}
+
+// ---------- Máquinas ----------
+
+async function createMachine(request, env) {
+  const db = env.DB;
+  const body = await readJson(request);
+
+  const id = String(body.id || "").trim();
+  if (!/^\d{2}-\d{4}-\d{4}$/.test(id)) {
+    throw new HttpError(400, "El ID debe tener el formato xx-yyyy-zzzz (10 dígitos).");
+  }
+
+  const machineType = TYPE_BY_DIGIT[id[0]];
+  if (!machineType) {
+    throw new HttpError(400, "El ID debe empezar por 0 (Lavadora), 1 (Secadora) o 2 (Vending).");
+  }
+
+  const exists = await db.prepare("SELECT 1 FROM machines WHERE id = ?").bind(id).first();
+  if (exists) {
+    throw new HttpError(409, "Ya existe una máquina con ese ID.");
+  }
+
+  const sameTypeRes = await db
+    .prepare("SELECT name, num_text, sort_order FROM machines WHERE machine_type = ?")
+    .bind(machineType)
+    .all();
+
+  const nameRegex = new RegExp(`^${machineType}\\s+(\\d+)$`, "i");
+  let maxNameNumber = 0;
+  let maxNumText = 0;
+  let maxSort = 0;
+  for (const r of sameTypeRes.results || []) {
+    const byName = String(r.name || "").trim().match(nameRegex);
+    if (byName) maxNameNumber = Math.max(maxNameNumber, Number(byName[1]));
+    const byNum = String(r.num_text || "").match(/(\d+)\s*$/);
+    if (byNum) maxNumText = Math.max(maxNumText, Number(byNum[1]));
+    maxSort = Math.max(maxSort, Number(r.sort_order || 0));
+  }
+
+  let name = String(body.name || "").trim().slice(0, 60);
+  if (!name) name = `${machineType} ${maxNameNumber + 1}`;
+  const numText = `${NUM_PREFIX[machineType]}${maxNumText + 1}`;
+
+  await db
+    .prepare("INSERT INTO machines (id, num_text, name, machine_type, sort_order) VALUES (?, ?, ?, ?, ?)")
+    .bind(id, numText, name, machineType, maxSort + 1)
+    .run();
+
+  return jsonResponse({ ok: true, id, name, machine_type: machineType }, 201);
+}
+
+async function updateMachine(machineId, request, env) {
+  const db = env.DB;
+  const body = await readJson(request);
+
+  const name = String(body.name || "").trim().slice(0, 60);
+  if (!name) {
+    throw new HttpError(400, "El nombre de la máquina no puede estar vacío.");
+  }
+
+  const res = await db.prepare("UPDATE machines SET name = ? WHERE id = ?").bind(name, machineId).run();
+  if (!res.meta || res.meta.changes === 0) {
+    throw new HttpError(404, "No se encontró la máquina.");
+  }
+
+  return jsonResponse({ ok: true, id: machineId, name });
+}
+
+// ---------- Productos ----------
+
+function parseProduct(body) {
+  const name = String(body.name || "").trim().slice(0, 60);
+  if (!name) throw new HttpError(400, "El nombre del producto no puede estar vacío.");
+
+  const price = Number(body.price_eur);
+  if (!Number.isFinite(price) || price < 0 || price > 1000) {
+    throw new HttpError(400, "El precio debe ser un número entre 0 y 1000.");
+  }
+
+  const max = toInt(body.max_stock_units);
+  if (max === null || max < 1 || max > SLOT_CAPACITY) {
+    throw new HttpError(400, `El stock máximo debe ser un número entero entre 1 y ${SLOT_CAPACITY}.`);
+  }
+
+  const stock = toInt(body.stock_units);
+  if (stock === null || stock < 0 || stock > max) {
+    throw new HttpError(400, "El stock actual debe estar entre 0 y el stock máximo.");
+  }
+
+  const min = toInt(body.min_stock_units);
+  if (min === null || min < 0 || min > max) {
+    throw new HttpError(400, "El stock mínimo debe estar entre 0 y el stock máximo.");
+  }
+
+  return {
+    name,
+    price: Math.round(price * 100) / 100,
+    stock,
+    min,
+    max,
+    categoryId: String(body.category_id || "").trim()
+  };
+}
+
+// Devuelve una categoría válida de la máquina. Si no se indica ninguna,
+// usa la primera de la máquina o crea la categoría "General".
+async function resolveCategory(db, vendingId, categoryId) {
+  if (categoryId) {
+    const cat = await db
+      .prepare("SELECT id FROM vending_categories WHERE id = ? AND vending_id = ?")
+      .bind(categoryId, vendingId)
+      .first();
+    if (!cat) throw new HttpError(400, "La categoría no pertenece a esta máquina.");
+    return cat.id;
+  }
+
+  const first = await db
+    .prepare("SELECT id FROM vending_categories WHERE vending_id = ? ORDER BY COALESCE(sort_order, 0) ASC LIMIT 1")
+    .bind(vendingId)
+    .first();
+  if (first) return first.id;
+
+  const newId = `cat-${vendingId}-gen`;
+  await db
+    .prepare("INSERT OR IGNORE INTO vending_categories (id, vending_id, name, sort_order) VALUES (?, ?, 'General', 1)")
+    .bind(newId, vendingId)
+    .run();
+  return newId;
+}
+
+async function createProduct(vendingId, request, env) {
+  const db = env.DB;
+  const body = await readJson(request);
+
+  const machine = await db
+    .prepare("SELECT id, machine_type FROM machines WHERE id = ?")
+    .bind(vendingId)
+    .first();
+  if (!machine) throw new HttpError(404, "No se encontró la máquina.");
+  if (machine.machine_type !== "Vending") {
+    throw new HttpError(400, "Solo se pueden agregar productos a máquinas vending.");
+  }
+
+  const countRow = await db
+    .prepare("SELECT COUNT(*) AS total FROM vending_products WHERE vending_id = ?")
+    .bind(vendingId)
+    .first();
+  if (Number(countRow?.total || 0) >= MAX_SLOTS) {
+    throw new HttpError(400, `La máquina ya tiene las ${MAX_SLOTS} casillas ocupadas.`);
+  }
+
+  const p = parseProduct(body);
+  const categoryId = await resolveCategory(db, vendingId, p.categoryId);
+  const productId = `p-${crypto.randomUUID()}`;
+
+  await db
+    .prepare(`
+      INSERT INTO vending_products
+        (id, vending_id, category_id, name, price_eur, stock_units, min_stock_units, max_stock_units)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .bind(productId, vendingId, categoryId, p.name, p.price, p.stock, p.min, p.max)
+    .run();
+
+  return jsonResponse({ ok: true, id: productId }, 201);
+}
+
+async function updateProduct(productId, request, env) {
+  const db = env.DB;
+  const body = await readJson(request);
+
+  const current = await db
+    .prepare("SELECT vending_id FROM vending_products WHERE id = ?")
+    .bind(productId)
+    .first();
+  if (!current) throw new HttpError(404, "No se encontró el producto.");
+
+  const p = parseProduct(body);
+  const categoryId = await resolveCategory(db, current.vending_id, p.categoryId);
+
+  await db
+    .prepare(`
+      UPDATE vending_products
+      SET name = ?, category_id = ?, price_eur = ?, stock_units = ?,
+          min_stock_units = ?, max_stock_units = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `)
+    .bind(p.name, categoryId, p.price, p.stock, p.min, p.max, productId)
+    .run();
+
+  return jsonResponse({ ok: true, id: productId });
+}
+
+async function adjustProduct(productId, request, env) {
+  const db = env.DB;
+  const body = await readJson(request);
+  const action = String(body.action || "");
+
+  const formulas = {
+    inc: "MIN(stock_units + 1, max_stock_units)",
+    dec: "MAX(stock_units - 1, 0)",
+    refill: "max_stock_units"
+  };
+  if (!formulas[action]) {
+    throw new HttpError(400, "Acción no válida. Usa inc, dec o refill.");
+  }
+
+  const res = await db
+    .prepare(`UPDATE vending_products SET stock_units = ${formulas[action]}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+    .bind(productId)
+    .run();
+  if (!res.meta || res.meta.changes === 0) {
+    throw new HttpError(404, "No se encontró el producto.");
+  }
+
+  const row = await db
+    .prepare("SELECT stock_units, max_stock_units FROM vending_products WHERE id = ?")
+    .bind(productId)
+    .first();
+
+  return jsonResponse({ ok: true, id: productId, stock: row.stock_units, max_stock: row.max_stock_units });
+}
+
+async function deleteProduct(productId, env) {
+  const db = env.DB;
+  const res = await db.prepare("DELETE FROM vending_products WHERE id = ?").bind(productId).run();
+  if (!res.meta || res.meta.changes === 0) {
+    throw new HttpError(404, "No se encontró el producto.");
+  }
+  return jsonResponse({ ok: true, id: productId });
 }
