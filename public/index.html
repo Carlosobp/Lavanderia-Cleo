@@ -151,7 +151,7 @@
             </div>
             <button
               type="button"
-              onclick="openMachineModal()"
+              onclick="openMachineModal(null, true)"
               title="Agregar máquina"
               aria-label="Agregar máquina"
               class="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 font-semibold transition-colors cursor-pointer shrink-0"
@@ -269,6 +269,10 @@
       </div>
       <div class="space-y-3 mb-4">
         <div>
+          <span class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Tipo de máquina</span>
+          <div id="machine-type-picker" class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tipo de máquina"></div>
+        </div>
+        <div>
           <label for="machine-id" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">ID de la máquina (xx-yyyy-zzzz)</label>
           <input id="machine-id" type="text" inputmode="numeric" autocomplete="off" placeholder="01-2345-6789" oninput="onMachineIdInput()" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm tabular-nums disabled:opacity-60" />
           <p id="machine-type-label" class="text-xs mt-1 min-h-[1rem]"></p>
@@ -300,10 +304,17 @@
           <label for="product-name" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Nombre del producto</label>
           <input id="product-name" type="text" maxlength="60" autocomplete="off" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm" />
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="product-category" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Categoría</label>
-            <select id="product-category" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm"></select>
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <span class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Categoría</span>
+            <div id="category-picker" class="relative">
+              <button type="button" id="category-toggle" onclick="toggleCategoryMenu()" aria-haspopup="listbox" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm flex items-center justify-between gap-2 text-left cursor-pointer">
+                <span id="category-current" class="truncate">Selecciona una categoría</span>
+                <svg class="w-4 h-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+              </button>
+              <div id="category-menu" class="hidden absolute z-20 left-0 right-0 mt-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg max-h-64 overflow-auto py-1"></div>
+            </div>
+            <p id="category-error" class="text-xs text-red-600 dark:text-red-400 mt-1 hidden"></p>
           </div>
           <div>
             <label for="product-price" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Precio (€)</label>
@@ -339,12 +350,12 @@
   <!-- Modal Confirmar eliminación -->
   <div id="confirm-modal" class="fixed inset-0 z-[60] hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm p-6 shadow-xl">
-      <h3 class="text-base font-bold mb-2">¿Eliminar producto?</h3>
+      <h3 id="confirm-title" class="text-base font-bold mb-2">¿Eliminar?</h3>
       <p id="confirm-text" class="text-sm text-slate-600 dark:text-slate-300 mb-5"></p>
       <p id="confirm-error" class="text-xs text-red-600 dark:text-red-400 mb-3 hidden"></p>
       <div class="flex justify-end gap-2">
         <button type="button" onclick="hideModal('confirm-modal')" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Cancelar</button>
-        <button type="button" id="confirm-continue" onclick="deleteProduct()" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50">Continuar</button>
+        <button type="button" id="confirm-continue" onclick="runConfirm()" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50">Continuar</button>
       </div>
     </div>
   </div>
@@ -762,48 +773,104 @@
       return out;
     }
 
+    const MACHINE_TYPES = ["Lavadora", "Secadora", "Vending"];
+    const DIGIT_BY_TYPE = { Lavadora: "0", Secadora: "1", Vending: "2" };
+    let selectedMachineType = "Lavadora";
+    let machineFromVending = false;
+
+    function isTypeAllowed(type) {
+      if (editingMachineId) return type === selectedMachineType;
+      if (machineFromVending) return type === "Vending";
+      return true;
+    }
+
+    function renderTypePicker() {
+      const picker = document.getElementById("machine-type-picker");
+      picker.innerHTML = MACHINE_TYPES.map((type) => {
+        const active = type === selectedMachineType;
+        const allowed = isTypeAllowed(type);
+        const style = active
+          ? "border-sky-500 bg-sky-50 dark:bg-sky-950/40 text-slate-900 dark:text-white ring-1 ring-sky-500"
+          : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800";
+        return `
+          <button type="button" role="radio" aria-checked="${active}" ${allowed ? "" : "disabled"}
+            onclick="selectMachineType('${type}')"
+            class="h-16 flex flex-col items-center justify-center gap-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${style}">
+            <span class="h-6 flex items-center">${getMachineIconSvg(type, false)}</span>
+            ${type}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function setIdMessage(text) {
+      const label = document.getElementById("machine-type-label");
+      label.textContent = text || "";
+      label.className = text
+        ? "text-xs mt-1 min-h-[1rem] text-red-600 dark:text-red-400"
+        : "text-xs mt-1 min-h-[1rem]";
+    }
+
+    function selectMachineType(type) {
+      if (!isTypeAllowed(type)) return;
+      selectedMachineType = type;
+      const input = document.getElementById("machine-id");
+      const digits = input.value.replace(/\D/g, "");
+      if (digits.length) input.value = formatMachineId(DIGIT_BY_TYPE[type] + digits.slice(1));
+      input.placeholder = `${DIGIT_BY_TYPE[type]}1-2345-6789`;
+      setIdMessage("");
+      renderTypePicker();
+      input.focus();
+    }
+
+    // El primer dígito del ID y el tipo siempre coinciden: 0 Lavadora, 1 Secadora, 2 Vending
     function onMachineIdInput() {
       const input = document.getElementById("machine-id");
       input.value = formatMachineId(input.value);
-      const label = document.getElementById("machine-type-label");
       const first = input.value[0];
-      if (!first) {
-        label.textContent = "";
-        label.className = "text-xs mt-1 min-h-[1rem]";
-      } else if (TYPE_BY_DIGIT[first]) {
-        label.textContent = `Tipo: ${TYPE_BY_DIGIT[first]}`;
-        label.className = "text-xs mt-1 min-h-[1rem] font-medium text-sky-600 dark:text-sky-400";
+      if (!first) return setIdMessage("");
+
+      const type = TYPE_BY_DIGIT[first];
+      if (!type) {
+        setIdMessage("El ID debe empezar por 0 (Lavadora), 1 (Secadora) o 2 (Vending).");
+      } else if (!isTypeAllowed(type)) {
+        setIdMessage("Desde Inventario Vending solo se agregan vending: el ID debe empezar por 2.");
       } else {
-        label.textContent = "El ID debe empezar por 0 (Lavadora), 1 (Secadora) o 2 (Vending).";
-        label.className = "text-xs mt-1 min-h-[1rem] text-red-600 dark:text-red-400";
+        setIdMessage("");
+        if (type !== selectedMachineType) {
+          selectedMachineType = type;
+          renderTypePicker();
+        }
       }
     }
 
-    function openMachineModal(machineId) {
+    function openMachineModal(machineId, fromVending) {
       editingMachineId = machineId || null;
+      machineFromVending = !editingMachineId && !!fromVending;
       const idInput = document.getElementById("machine-id");
       const nameInput = document.getElementById("machine-name");
-      const label = document.getElementById("machine-type-label");
       showError("machine-error", "");
+      setIdMessage("");
 
       if (editingMachineId) {
         const m = findMachine(editingMachineId);
+        selectedMachineType = m?.machine_type || "Lavadora";
         document.getElementById("machine-modal-title").textContent = "Editar máquina";
         idInput.value = editingMachineId;
         idInput.disabled = true;
         nameInput.value = m?.machine_name || "";
-        label.textContent = m?.machine_type ? `Tipo: ${m.machine_type} · el ID no se puede cambiar` : "";
-        label.className = "text-xs mt-1 min-h-[1rem] text-slate-500 dark:text-slate-400";
         document.getElementById("machine-name-hint").classList.add("hidden");
       } else {
-        document.getElementById("machine-modal-title").textContent = "Agregar máquina";
+        selectedMachineType = machineFromVending ? "Vending" : "Lavadora";
+        document.getElementById("machine-modal-title").textContent = machineFromVending ? "Agregar vending" : "Agregar máquina";
         idInput.value = "";
         idInput.disabled = false;
+        idInput.placeholder = `${DIGIT_BY_TYPE[selectedMachineType]}1-2345-6789`;
         nameInput.value = "";
-        label.textContent = "";
         document.getElementById("machine-name-hint").classList.remove("hidden");
       }
 
+      renderTypePicker();
       showModal("machine-modal");
       (editingMachineId ? nameInput : idInput).focus();
     }
@@ -818,7 +885,9 @@
         if (!name) return showError("machine-error", "El nombre no puede estar vacío.");
       } else {
         if (!/^\d{2}-\d{4}-\d{4}$/.test(id)) return showError("machine-error", "El ID debe tener 10 dígitos con el formato xx-yyyy-zzzz.");
-        if (!TYPE_BY_DIGIT[id[0]]) return showError("machine-error", "El ID debe empezar por 0, 1 o 2.");
+        if (id[0] !== DIGIT_BY_TYPE[selectedMachineType]) {
+          return showError("machine-error", `Una ${selectedMachineType.toLowerCase()} debe tener un ID que empiece por ${DIGIT_BY_TYPE[selectedMachineType]}.`);
+        }
       }
 
       btn.disabled = true;
@@ -839,17 +908,188 @@
 
     // ---------- Modal de producto ----------
 
-    function fillCategorySelect(vm, selectedId) {
-      const select = document.getElementById("product-category");
-      const cats = vm?.categories || [];
-      if (!cats.length) {
-        select.innerHTML = `<option value="">General (se creará)</option>`;
+    const TRASH_SVG = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></svg>`;
+    let currentCategories = [];
+    let selectedCategoryId = "";
+    let editingCategoryId = null;
+    let addingCategory = false;
+
+    function setCategoryCurrent() {
+      const cat = currentCategories.find((c) => c.id === selectedCategoryId);
+      const el = document.getElementById("category-current");
+      el.textContent = cat ? cat.name : (currentCategories.length ? "Selecciona una categoría" : "Crea una categoría");
+      el.classList.toggle("text-slate-400", !cat);
+    }
+
+    function isCategoryMenuOpen() {
+      return !document.getElementById("category-menu").classList.contains("hidden");
+    }
+
+    function closeCategoryMenu() {
+      editingCategoryId = null;
+      addingCategory = false;
+      document.getElementById("category-menu").classList.add("hidden");
+    }
+
+    function toggleCategoryMenu() {
+      if (isCategoryMenuOpen()) return closeCategoryMenu();
+      showError("category-error", "");
+      addingCategory = currentCategories.length === 0;
+      renderCategoryMenu();
+      document.getElementById("category-menu").classList.remove("hidden");
+      if (addingCategory) document.getElementById("category-new-input")?.focus();
+    }
+
+    function renderCategoryMenu() {
+      const menu = document.getElementById("category-menu");
+      const iconBtn = "w-7 h-7 rounded-md flex items-center justify-center shrink-0 cursor-pointer transition-colors";
+      const smallInput = "flex-1 min-w-0 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-sm";
+
+      const rows = currentCategories.map((c) => {
+        const cid = escapeHtml(c.id);
+        if (c.id === editingCategoryId) {
+          return `
+            <div class="flex items-center gap-1 px-2 py-1">
+              <input id="category-edit-input" type="text" maxlength="40" value="${escapeHtml(c.name)}" class="${smallInput}"
+                onkeydown="if (event.key === 'Enter') saveCategoryEdit(); if (event.key === 'Escape') { event.stopPropagation(); cancelCategoryEdit(); }" />
+              <button type="button" onclick="saveCategoryEdit()" title="Guardar" class="${iconBtn} text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40">✓</button>
+              <button type="button" onclick="cancelCategoryEdit()" title="Cancelar" class="${iconBtn} text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">✕</button>
+            </div>
+          `;
+        }
+        const selected = c.id === selectedCategoryId;
+        return `
+          <div class="flex items-center gap-1 px-2 py-0.5 ${selected ? "bg-sky-50 dark:bg-sky-950/40" : ""}">
+            <button type="button" data-cat-action="select" data-cat-id="${cid}" class="flex-1 min-w-0 text-left text-sm py-1.5 px-1 truncate cursor-pointer ${selected ? "font-medium text-sky-700 dark:text-sky-300" : "text-slate-700 dark:text-slate-200"}">${escapeHtml(c.name)}</button>
+            <button type="button" data-cat-action="edit" data-cat-id="${cid}" title="Editar categoría" aria-label="Editar ${escapeHtml(c.name)}" class="${iconBtn} text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700">${PENCIL_SVG}</button>
+            <button type="button" data-cat-action="delete" data-cat-id="${cid}" title="Eliminar categoría" aria-label="Eliminar ${escapeHtml(c.name)}" class="${iconBtn} text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40">${TRASH_SVG}</button>
+          </div>
+        `;
+      }).join("");
+
+      const empty = currentCategories.length ? "" : `<p class="px-3 py-1.5 text-xs text-slate-400">Aún no hay categorías en esta máquina.</p>`;
+
+      const footer = addingCategory
+        ? `
+          <div class="flex items-center gap-1 px-2 py-1 border-t border-slate-100 dark:border-slate-700 mt-1 pt-2">
+            <input id="category-new-input" type="text" maxlength="40" placeholder="Nueva categoría" class="${smallInput}"
+              onkeydown="if (event.key === 'Enter') saveNewCategory(); if (event.key === 'Escape') { event.stopPropagation(); cancelNewCategory(); }" />
+            <button type="button" onclick="saveNewCategory()" title="Agregar" class="${iconBtn} text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40">✓</button>
+            <button type="button" onclick="cancelNewCategory()" title="Cancelar" class="${iconBtn} text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">✕</button>
+          </div>
+        `
+        : `
+          <button type="button" onclick="startNewCategory()" class="w-full text-left px-3 py-2 text-sm font-medium text-sky-600 dark:text-sky-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 border-t border-slate-100 dark:border-slate-700 mt-1 cursor-pointer">+ Nueva categoría</button>
+        `;
+
+      menu.innerHTML = empty + rows + footer;
+    }
+
+    async function refreshCategories() {
+      await loadDashboard();
+      currentCategories = findVending(productMachineId)?.categories || [];
+      if (!currentCategories.some((c) => c.id === selectedCategoryId)) selectedCategoryId = "";
+      setCategoryCurrent();
+    }
+
+    function startNewCategory() {
+      addingCategory = true;
+      editingCategoryId = null;
+      showError("category-error", "");
+      renderCategoryMenu();
+      document.getElementById("category-new-input").focus();
+    }
+
+    function cancelNewCategory() {
+      addingCategory = false;
+      renderCategoryMenu();
+    }
+
+    async function saveNewCategory() {
+      const input = document.getElementById("category-new-input");
+      const name = input.value.trim();
+      if (!name) return showError("category-error", "Escribe el nombre de la categoría.");
+      input.disabled = true;
+      try {
+        const res = await api(`/api/vending/${encodeURIComponent(productMachineId)}/categories`, "POST", { name });
+        selectedCategoryId = res.id;
+        addingCategory = false;
+        showError("category-error", "");
+        await refreshCategories();
+        closeCategoryMenu();
+      } catch (err) {
+        showError("category-error", err.message);
+        input.disabled = false;
+        input.focus();
+      }
+    }
+
+    function cancelCategoryEdit() {
+      editingCategoryId = null;
+      renderCategoryMenu();
+    }
+
+    async function saveCategoryEdit() {
+      const input = document.getElementById("category-edit-input");
+      const name = input.value.trim();
+      if (!name) return showError("category-error", "El nombre no puede estar vacío.");
+      input.disabled = true;
+      try {
+        await api(`/api/categories/${encodeURIComponent(editingCategoryId)}`, "PUT", { name });
+        editingCategoryId = null;
+        showError("category-error", "");
+        await refreshCategories();
+        renderCategoryMenu();
+      } catch (err) {
+        showError("category-error", err.message);
+        input.disabled = false;
+        input.focus();
+      }
+    }
+
+    function askDeleteCategory(categoryId) {
+      const cat = currentCategories.find((c) => c.id === categoryId);
+      if (!cat) return;
+      openConfirm(
+        "¿Eliminar categoría?",
+        `Vas a eliminar la categoría "${cat.name}". Este cambio es permanente y no se puede deshacer. ¿Deseas continuar?`,
+        async () => {
+          await api(`/api/categories/${encodeURIComponent(categoryId)}`, "DELETE");
+          await refreshCategories();
+          renderCategoryMenu();
+        }
+      );
+    }
+
+    // Clics dentro del menú de categorías
+    document.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-cat-action]");
+      if (btn) {
+        const { catAction, catId } = btn.dataset;
+        showError("category-error", "");
+        if (catAction === "select") {
+          selectedCategoryId = catId;
+          setCategoryCurrent();
+          closeCategoryMenu();
+        } else if (catAction === "edit") {
+          editingCategoryId = catId;
+          addingCategory = false;
+          renderCategoryMenu();
+          const input = document.getElementById("category-edit-input");
+          input.focus();
+          input.select();
+        } else if (catAction === "delete") {
+          askDeleteCategory(catId);
+        }
         return;
       }
-      select.innerHTML = cats
-        .map((c) => `<option value="${escapeHtml(c.id)}" ${c.id === selectedId ? "selected" : ""}>${escapeHtml(c.name)}</option>`)
-        .join("");
-    }
+
+      // Cerrar el menú al hacer clic fuera (ignora elementos que se acaban de redibujar)
+      if (!isCategoryMenuOpen()) return;
+      if (!document.body.contains(event.target)) return;
+      if (event.target.closest("#category-picker") || event.target.closest("#confirm-modal")) return;
+      closeCategoryMenu();
+    });
 
     function openProductModal(machineId, productId) {
       editingProductId = productId || null;
@@ -874,7 +1114,11 @@
       document.getElementById("product-stock").value = item ? item.stock : 0;
       document.getElementById("product-min").value = item ? item.min_stock : 0;
       document.getElementById("product-max").value = item ? item.max_stock : SLOT_CAPACITY;
-      fillCategorySelect(vm, item?.category_id);
+      currentCategories = vm?.categories || [];
+      selectedCategoryId = item?.category_id || "";
+      closeCategoryMenu();
+      showError("category-error", "");
+      setCategoryCurrent();
       document.getElementById("product-delete").classList.toggle("hidden", !item);
 
       showModal("product-modal");
@@ -890,6 +1134,7 @@
       const max = Number(document.getElementById("product-max").value);
 
       if (!name) throw new Error("Escribe el nombre del producto.");
+      if (!selectedCategoryId) throw new Error("Elige o crea una categoría.");
       if (priceRaw === "" || !Number.isFinite(price) || price < 0) throw new Error("Escribe un precio válido.");
       if (!Number.isInteger(max) || max < 1 || max > SLOT_CAPACITY) throw new Error(`El stock máximo debe estar entre 1 y ${SLOT_CAPACITY}.`);
       if (!Number.isInteger(stock) || stock < 0 || stock > max) throw new Error("El stock actual debe estar entre 0 y el stock máximo.");
@@ -901,7 +1146,7 @@
         stock_units: stock,
         min_stock_units: min,
         max_stock_units: max,
-        category_id: document.getElementById("product-category").value
+        category_id: selectedCategoryId
       };
     }
 
@@ -931,29 +1176,45 @@
       }
     }
 
-    function askDeleteProduct() {
-      if (!editingProductId) return;
-      const found = findProduct(editingProductId);
-      const name = found?.item?.product_name || "este producto";
-      document.getElementById("confirm-text").textContent =
-        `Vas a eliminar "${name}". Este cambio es permanente y no se puede deshacer. ¿Deseas continuar?`;
+    let confirmAction = null;
+
+    function openConfirm(title, text, action) {
+      confirmAction = action;
+      document.getElementById("confirm-title").textContent = title;
+      document.getElementById("confirm-text").textContent = text;
       showError("confirm-error", "");
       showModal("confirm-modal");
     }
 
-    async function deleteProduct() {
+    async function runConfirm() {
+      if (!confirmAction) return;
       const btn = document.getElementById("confirm-continue");
       btn.disabled = true;
       try {
-        await api(`/api/products/${encodeURIComponent(editingProductId)}`, "DELETE");
+        await confirmAction();
+        confirmAction = null;
         hideModal("confirm-modal");
-        hideModal("product-modal");
-        await loadDashboard();
       } catch (err) {
         showError("confirm-error", err.message);
       } finally {
         btn.disabled = false;
       }
+    }
+
+    function askDeleteProduct() {
+      if (!editingProductId) return;
+      const found = findProduct(editingProductId);
+      const name = found?.item?.product_name || "este producto";
+      const productId = editingProductId;
+      openConfirm(
+        "¿Eliminar producto?",
+        `Vas a eliminar "${name}". Este cambio es permanente y no se puede deshacer. ¿Deseas continuar?`,
+        async () => {
+          await api(`/api/products/${encodeURIComponent(productId)}`, "DELETE");
+          hideModal("product-modal");
+          await loadDashboard();
+        }
+      );
     }
 
     async function adjustStock(productId, action, btn) {
@@ -982,6 +1243,9 @@
     // Cerrar modales con la tecla Escape
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
+      if (isCategoryMenuOpen() && document.getElementById("confirm-modal").classList.contains("hidden")) {
+        return closeCategoryMenu();
+      }
       // Cierra solo el modal que está encima
       const openId = ["confirm-modal", "product-modal", "machine-modal", "report-modal"]
         .find((id) => !document.getElementById(id).classList.contains("hidden"));
