@@ -486,6 +486,27 @@ async function readJson(request) {
   }
 }
 
+// Lista blanca de caracteres para nombres: letras (con acentos), números,
+// espacios y . , ' & ( ) - / # + %. Se rechaza cualquier otro carácter
+// (< > " ; ` \ = { } etc.). Las consultas usan parámetros (bind), así que
+// esto es una capa extra de defensa, no la única.
+const SAFE_NAME = /^[\p{L}\p{N} .,'&()\-\/#+%]+$/u;
+
+function cleanName(value, maxLength, label, optional = false) {
+  const name = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (!name) {
+    if (optional) return "";
+    throw new HttpError(400, `${label} no puede estar vacío.`);
+  }
+  if (name.length > maxLength) {
+    throw new HttpError(400, `${label} no puede tener más de ${maxLength} caracteres.`);
+  }
+  if (!SAFE_NAME.test(name)) {
+    throw new HttpError(400, `${label} contiene caracteres no permitidos. Usa solo letras, números, espacios y . , ' & ( ) - / # + %`);
+  }
+  return name;
+}
+
 function toInt(value) {
   const n = Number(value);
   return Number.isInteger(n) ? n : null;
@@ -529,7 +550,7 @@ async function createMachine(request, env) {
     maxSort = Math.max(maxSort, Number(r.sort_order || 0));
   }
 
-  let name = String(body.name || "").trim().slice(0, 60);
+  let name = cleanName(body.name, 60, "El nombre de la máquina", true);
   if (!name) name = `${machineType} ${maxNameNumber + 1}`;
   const numText = `${NUM_PREFIX[machineType]}${maxNumText + 1}`;
 
@@ -545,10 +566,7 @@ async function updateMachine(machineId, request, env) {
   const db = env.DB;
   const body = await readJson(request);
 
-  const name = String(body.name || "").trim().slice(0, 60);
-  if (!name) {
-    throw new HttpError(400, "El nombre de la máquina no puede estar vacío.");
-  }
+  const name = cleanName(body.name, 60, "El nombre de la máquina");
 
   const res = await db.prepare("UPDATE machines SET name = ? WHERE id = ?").bind(name, machineId).run();
   if (!res.meta || res.meta.changes === 0) {
@@ -561,8 +579,7 @@ async function updateMachine(machineId, request, env) {
 // ---------- Productos ----------
 
 function parseProduct(body) {
-  const name = String(body.name || "").trim().slice(0, 60);
-  if (!name) throw new HttpError(400, "El nombre del producto no puede estar vacío.");
+  const name = cleanName(body.name, 60, "El nombre del producto");
 
   const price = Number(body.price_eur);
   if (!Number.isFinite(price) || price < 0 || price > 1000) {
@@ -712,9 +729,7 @@ async function deleteProduct(productId, env) {
 // ---------- Categorías ----------
 
 function parseCategoryName(body) {
-  const name = String(body.name || "").trim().slice(0, 40);
-  if (!name) throw new HttpError(400, "El nombre de la categoría no puede estar vacío.");
-  return name;
+  return cleanName(body.name, 40, "El nombre de la categoría");
 }
 
 async function assertUniqueCategory(db, vendingId, name, exceptId) {
