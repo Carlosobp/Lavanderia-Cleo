@@ -131,7 +131,7 @@
             <span id="series-total" class="text-sm font-bold text-sky-600 dark:text-sky-400 tabular-nums">0,00 €</span>
           </div>
 
-          <div id="series-chart" class="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-4 border border-slate-200/70 dark:border-slate-700/70 min-h-[240px] flex items-end justify-between gap-2">
+          <div id="series-chart" class="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-4 border border-slate-200/70 dark:border-slate-700/70 h-[240px] flex">
             <p class="text-xs text-slate-400 m-auto">Sin datos todavía</p>
           </div>
         </div>
@@ -269,18 +269,21 @@
       </div>
       <div class="space-y-3 mb-4">
         <div>
-          <span class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Tipo de máquina</span>
           <div id="machine-type-picker" class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tipo de máquina"></div>
         </div>
         <div>
-          <label for="machine-id" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">ID de la máquina (xx-yyyy-zzzz)</label>
-          <input id="machine-id" type="text" inputmode="numeric" autocomplete="off" placeholder="01-2345-6789" oninput="onMachineIdInput()" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm tabular-nums disabled:opacity-60" />
-          <p id="machine-type-label" class="text-xs mt-1 min-h-[1rem]"></p>
+          <div class="flex items-center gap-3">
+            <label for="machine-id" class="w-16 shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">ID</label>
+            <input id="machine-id" type="text" inputmode="numeric" pattern="[0-9]{2}-[0-9]{4}-[0-9]{4}" maxlength="12" autocomplete="off" placeholder="01-2345-6789" onkeydown="allowOnlyDigits(event)" oninput="onMachineIdInput()" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm tabular-nums disabled:opacity-60" />
+          </div>
+          <p id="machine-type-label" class="text-xs mt-1 ml-[4.75rem] min-h-[1rem]"></p>
         </div>
         <div>
-          <label for="machine-name" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Nombre</label>
-          <input id="machine-name" type="text" maxlength="60" autocomplete="off" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm" />
-          <p id="machine-name-hint" class="text-[11px] text-slate-400 mt-1">Si lo dejas vacío se numera automáticamente (Lavadora 1, Secadora 1, Vending 1…).</p>
+          <div class="flex items-center gap-3">
+            <label for="machine-name" class="w-16 shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">Nombre</label>
+            <input id="machine-name" type="text" maxlength="60" autocomplete="off" oninput="sanitizeNameInput(this)" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm" />
+          </div>
+          <p id="machine-name-hint" class="text-[11px] text-slate-400 mt-1 ml-[4.75rem]">Si lo dejas vacío se numera automáticamente (Lavadora 1, Secadora 1, Vending 1…).</p>
         </div>
         <p id="machine-error" class="text-xs text-red-600 dark:text-red-400 hidden"></p>
       </div>
@@ -302,7 +305,7 @@
       <div class="space-y-3 mb-4">
         <div>
           <label for="product-name" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Nombre del producto</label>
-          <input id="product-name" type="text" maxlength="60" autocomplete="off" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm" />
+          <input id="product-name" type="text" maxlength="60" autocomplete="off" oninput="sanitizeNameInput(this)" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm" />
         </div>
         <div class="grid grid-cols-3 gap-3">
           <div class="col-span-2">
@@ -374,8 +377,53 @@
       all: "Acumulado · Desde el inicio"
     };
 
+    // 1234567.5 -> "1.234.567,50" (punto para miles y millones, coma para decimales)
+    function formatNumber(num, decimals = 2) {
+      const n = Number(num || 0);
+      const [intPart, decPart] = Math.abs(n).toFixed(decimals).split(".");
+      const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      return `${n < 0 ? "-" : ""}${grouped}${decPart ? "," + decPart : ""}`;
+    }
+
     function formatEur(num) {
-      return `${Number(num || 0).toFixed(2).replace(".", ",")} €`;
+      return `${formatNumber(num, 2)} €`;
+    }
+
+    // Solo letras (con acentos), números, espacios y . , ' & ( ) - / # + %
+    const NAME_DISALLOWED = /[^\p{L}\p{N} .,'&()\-\/#+%]/gu;
+
+    function sanitizeNameInput(input) {
+      const clean = input.value.replace(NAME_DISALLOWED, "");
+      if (clean !== input.value) {
+        const pos = Math.max(0, input.selectionStart - (input.value.length - clean.length));
+        input.value = clean;
+        input.setSelectionRange(pos, pos);
+      }
+    }
+
+    function allowOnlyDigits(event) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key.length === 1 && !/[0-9]/.test(event.key)) event.preventDefault();
+    }
+
+    function connIcon(status) {
+      const text = String(status || "En línea");
+      const s = text.toLowerCase();
+      const color = s.includes("error")
+        ? "text-red-500"
+        : (s.includes("fuera") || s.includes("offline") || s.includes("desconect"))
+          ? "text-slate-400"
+          : "text-sky-500";
+      return `
+        <span role="img" title="${escapeHtml(text)}" aria-label="${escapeHtml(text)}" class="inline-flex ${color}">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+            <path d="M1.42 9a16 16 0 0 1 21.16 0" />
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+            <line x1="12" y1="20" x2="12.01" y2="20" />
+          </svg>
+        </span>
+      `;
     }
 
     function toggleTheme() {
@@ -527,22 +575,65 @@
         return;
       }
 
-      const MAX_BAR_PX = 160; // altura máxima en píxeles de la barra más alta
-      const maxVal = Math.max(...pts.map((p) => Number(p.value || 0)), 1);
-      chartEl.innerHTML = pts.map((p) => {
-        const val = Number(p.value || 0);
-        const hPx = Math.max(4, Math.round((val / maxVal) * MAX_BAR_PX));
-        // En "Semana" la etiqueta llega como 2026-12-03; mostramos solo 12-03
-        const label = currentRange === "week" ? String(p.label).slice(5) : p.label;
-        return `
-          <div class="flex-1 min-w-0 flex flex-col items-center justify-end gap-1.5">
-            <span class="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums truncate w-full text-center">${Math.round(val)}</span>
-            <div class="w-full max-w-[32px] rounded-t-md bg-sky-500/85 hover:bg-sky-600 transition-all" style="height: ${hPx}px" title="${p.label}: ${formatEur(val)}"></div>
-            <span class="text-[10px] text-slate-500 dark:text-slate-400 truncate w-full text-center">${label}</span>
-          </div>
-        `;
-      }).join("");
+      const n = pts.length;
+      const values = pts.map((p) => Number(p.value || 0));
+      const labels = pts.map((p) => (currentRange === "week" ? String(p.label).slice(5) : String(p.label)));
+
+      // Escala del eje Y con valores "redondos"
+      const rawMax = Math.max(...values, 1);
+      const rough = rawMax / 4;
+      const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+      const step = [1, 2, 2.5, 5, 10].find((m) => m * pow >= rough) * pow;
+      const yMax = step * 4;
+      const ticks = [0, 1, 2, 3, 4].map((k) => k * step);
+      const tickText = (v) => formatNumber(v, step < 1 ? 2 : 0);
+
+      const W = Math.max(chartEl.clientWidth - 32, 200);
+      const H = 208;
+      const padL = 10 + Math.max(...ticks.map((t) => tickText(t).length)) * 6.5;
+      const padR = 12, padT = 10, padB = 24;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const x = (i) => padL + (n === 1 ? plotW / 2 : (i * plotW) / (n - 1));
+      const y = (v) => padT + plotH - (v / yMax) * plotH;
+
+      const linePts = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+      const areaPath = `M${x(0).toFixed(1)},${y(0).toFixed(1)} L${linePts.join(" L")} L${x(n - 1).toFixed(1)},${y(0).toFixed(1)} Z`;
+      const labelEvery = Math.ceil(n / 8);
+
+      const grid = ticks.map((t) => `
+        <line x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}" class="text-slate-200 dark:text-slate-700" stroke="currentColor" stroke-width="1" />
+        <text x="${padL - 6}" y="${y(t) + 3.5}" text-anchor="end" class="fill-slate-400" font-size="10">${tickText(t)}</text>
+      `).join("");
+
+      const xLabels = labels.map((l, i) => (i % labelEvery === 0 || i === n - 1)
+        ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" class="fill-slate-500 dark:fill-slate-400" font-size="10">${escapeHtml(l)}</text>`
+        : "").join("");
+
+      const dots = values.map((v, i) => `
+        <circle cx="${x(i)}" cy="${y(v)}" r="3.5" class="fill-white dark:fill-slate-900 text-sky-500" stroke="currentColor" stroke-width="2">
+          <title>${escapeHtml(pts[i].label)}: ${formatEur(v)}</title>
+        </circle>
+      `).join("");
+
+      chartEl.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" class="block" role="img" aria-label="Evolución de ventas">
+          ${grid}
+          <path d="${areaPath}" class="text-sky-500" fill="currentColor" fill-opacity="0.12" />
+          <polyline points="${linePts.join(" ")}" class="text-sky-500" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+          ${dots}
+          ${xLabels}
+        </svg>
+      `;
     }
+
+    // Redibujar el gráfico al cambiar el tamaño de la ventana
+    let chartResizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(chartResizeTimer);
+      chartResizeTimer = setTimeout(() => { if (dashboardData) renderChart(); }, 150);
+    });
 
     function renderVending(vendingList) {
       const el = document.getElementById("vending-list");
@@ -593,7 +684,8 @@
                 <span class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">${escapeHtml(vm.machine_name)}</span>
               </div>
               <div class="flex items-center gap-2 shrink-0">
-                <span class="text-[11px] text-slate-400">${escapeHtml(vm.conn_status)} · ${items.length}/${MAX_SLOTS}</span>
+                ${connIcon(vm.conn_status)}
+                <span class="text-[11px] text-slate-400 tabular-nums">${items.length}/${MAX_SLOTS}</span>
                 <button type="button" data-action="add-product" data-machine-id="${mid}" ${isFull ? "disabled" : ""} title="${isFull ? "Máquina llena (60 casillas)" : "Agregar producto"}" aria-label="Agregar producto" class="${smallBtn} w-6">+</button>
               </div>
             </div>
@@ -807,8 +899,8 @@
       const label = document.getElementById("machine-type-label");
       label.textContent = text || "";
       label.className = text
-        ? "text-xs mt-1 min-h-[1rem] text-red-600 dark:text-red-400"
-        : "text-xs mt-1 min-h-[1rem]";
+        ? "text-xs mt-1 ml-[4.75rem] min-h-[1rem] text-red-600 dark:text-red-400"
+        : "text-xs mt-1 ml-[4.75rem] min-h-[1rem]";
     }
 
     function selectMachineType(type) {
@@ -950,7 +1042,7 @@
         if (c.id === editingCategoryId) {
           return `
             <div class="flex items-center gap-1 px-2 py-1">
-              <input id="category-edit-input" type="text" maxlength="40" value="${escapeHtml(c.name)}" class="${smallInput}"
+              <input id="category-edit-input" type="text" maxlength="40" oninput="sanitizeNameInput(this)" value="${escapeHtml(c.name)}" class="${smallInput}"
                 onkeydown="if (event.key === 'Enter') saveCategoryEdit(); if (event.key === 'Escape') { event.stopPropagation(); cancelCategoryEdit(); }" />
               <button type="button" onclick="saveCategoryEdit()" title="Guardar" class="${iconBtn} text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40">✓</button>
               <button type="button" onclick="cancelCategoryEdit()" title="Cancelar" class="${iconBtn} text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">✕</button>
@@ -972,7 +1064,7 @@
       const footer = addingCategory
         ? `
           <div class="flex items-center gap-1 px-2 py-1 border-t border-slate-100 dark:border-slate-700 mt-1 pt-2">
-            <input id="category-new-input" type="text" maxlength="40" placeholder="Nueva categoría" class="${smallInput}"
+            <input id="category-new-input" type="text" maxlength="40" oninput="sanitizeNameInput(this)" placeholder="Nueva categoría" class="${smallInput}"
               onkeydown="if (event.key === 'Enter') saveNewCategory(); if (event.key === 'Escape') { event.stopPropagation(); cancelNewCategory(); }" />
             <button type="button" onclick="saveNewCategory()" title="Agregar" class="${iconBtn} text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40">✓</button>
             <button type="button" onclick="cancelNewCategory()" title="Cancelar" class="${iconBtn} text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">✕</button>
