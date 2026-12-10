@@ -28,6 +28,20 @@ export default {
         return await createProduct(decodeURIComponent(match[1]), request, env);
       }
 
+      // --- Categorías de vending ---
+      match = pathname.match(/^\/api\/vending\/([^/]+)\/categories$/);
+      if (match && request.method === "POST") {
+        return await createCategory(decodeURIComponent(match[1]), request, env);
+      }
+
+      match = pathname.match(/^\/api\/categories\/([^/]+)$/);
+      if (match && request.method === "PUT") {
+        return await updateCategory(decodeURIComponent(match[1]), request, env);
+      }
+      if (match && request.method === "DELETE") {
+        return await deleteCategory(decodeURIComponent(match[1]), env);
+      }
+
       match = pathname.match(/^\/api\/products\/([^/]+)\/adjust$/);
       if (match && request.method === "POST") {
         return await adjustProduct(decodeURIComponent(match[1]), request, env);
@@ -580,30 +594,17 @@ function parseProduct(body) {
   };
 }
 
-// Devuelve una categoría válida de la máquina. Si no se indica ninguna,
-// usa la primera de la máquina o crea la categoría "General".
+// Comprueba que la categoría elegida pertenece a la máquina.
 async function resolveCategory(db, vendingId, categoryId) {
-  if (categoryId) {
-    const cat = await db
-      .prepare("SELECT id FROM vending_categories WHERE id = ? AND vending_id = ?")
-      .bind(categoryId, vendingId)
-      .first();
-    if (!cat) throw new HttpError(400, "La categoría no pertenece a esta máquina.");
-    return cat.id;
+  if (!categoryId) {
+    throw new HttpError(400, "Elige o crea una categoría para el producto.");
   }
-
-  const first = await db
-    .prepare("SELECT id FROM vending_categories WHERE vending_id = ? ORDER BY COALESCE(sort_order, 0) ASC LIMIT 1")
-    .bind(vendingId)
+  const cat = await db
+    .prepare("SELECT id FROM vending_categories WHERE id = ? AND vending_id = ?")
+    .bind(categoryId, vendingId)
     .first();
-  if (first) return first.id;
-
-  const newId = `cat-${vendingId}-gen`;
-  await db
-    .prepare("INSERT OR IGNORE INTO vending_categories (id, vending_id, name, sort_order) VALUES (?, ?, 'General', 1)")
-    .bind(newId, vendingId)
-    .run();
-  return newId;
+  if (!cat) throw new HttpError(400, "La categoría no pertenece a esta máquina.");
+  return cat.id;
 }
 
 async function createProduct(vendingId, request, env) {
@@ -706,4 +707,88 @@ async function deleteProduct(productId, env) {
     throw new HttpError(404, "No se encontró el producto.");
   }
   return jsonResponse({ ok: true, id: productId });
+}
+
+// ---------- Categorías ----------
+
+function parseCategoryName(body) {
+  const name = String(body.name || "").trim().slice(0, 40);
+  if (!name) throw new HttpError(400, "El nombre de la categoría no puede estar vacío.");
+  return name;
+}
+
+async function assertUniqueCategory(db, vendingId, name, exceptId) {
+  const dup = await db
+    .prepare("SELECT id FROM vending_categories WHERE vending_id = ? AND LOWER(name) = LOWER(?) AND id <> ?")
+    .bind(vendingId, name, exceptId || "")
+    .first();
+  if (dup) throw new HttpError(409, "Ya existe una categoría con ese nombre en esta máquina.");
+}
+
+async function createCategory(vendingId, request, env) {
+  const db = env.DB;
+  const name = parseCategoryName(await readJson(request));
+
+  const machine = await db
+    .prepare("SELECT machine_type FROM machines WHERE id = ?")
+    .bind(vendingId)
+    .first();
+  if (!machine) throw new HttpError(404, "No se encontró la máquina.");
+  if (machine.machine_type !== "Vending") {
+    throw new HttpError(400, "Solo las máquinas vending tienen categorías.");
+  }
+
+  await assertUniqueCategory(db, vendingId, name);
+
+  const maxRow = await db
+    .prepare("SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM vending_categories WHERE vending_id = ?")
+    .bind(vendingId)
+    .first();
+  const id = `cat-${crypto.randomUUID()}`;
+
+  await db
+    .prepare("INSERT INTO vending_categories (id, vending_id, name, sort_order) VALUES (?, ?, ?, ?)")
+    .bind(id, vendingId, name, Number(maxRow?.max_sort || 0) + 1)
+    .run();
+
+  return jsonResponse({ ok: true, id, name }, 201);
+}
+
+async function updateCategory(categoryId, request, env) {
+  const db = env.DB;
+  const name = parseCategoryName(await readJson(request));
+
+  const cat = await db
+    .prepare("SELECT vending_id FROM vending_categories WHERE id = ?")
+    .bind(categoryId)
+    .first();
+  if (!cat) throw new HttpError(404, "No se encontró la categoría.");
+
+  await assertUniqueCategory(db, cat.vending_id, name, categoryId);
+  await db.prepare("UPDATE vending_categories SET name = ? WHERE id = ?").bind(name, categoryId).run();
+
+  return jsonResponse({ ok: true, id: categoryId, name });
+}
+
+async function deleteCategory(categoryId, env) {
+  const db = env.DB;
+
+  // La tabla borra en cascada: si la categoría tiene productos, se perderían.
+  const used = await db
+    .prepare("SELECT COUNT(*) AS total FROM vending_products WHERE category_id = ?")
+    .bind(categoryId)
+    .first();
+  const total = Number(used?.total || 0);
+  if (total > 0) {
+    throw new HttpError(
+      409,
+      `No se puede eliminar: ${total} producto${total === 1 ? " usa" : "s usan"} esta categoría. Cámbialos de categoría o elimínalos primero.`
+    );
+  }
+
+  const res = await db.prepare("DELETE FROM vending_categories WHERE id = ?").bind(categoryId).run();
+  if (!res.meta || res.meta.changes === 0) {
+    throw new HttpError(404, "No se encontró la categoría.");
+  }
+  return jsonResponse({ ok: true, id: categoryId });
 }
