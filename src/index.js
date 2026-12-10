@@ -721,23 +721,15 @@ async function setMachineRetired(machineId, retire, env) {
   return jsonResponse({ ok: true, id: machineId, retired: retire });
 }
 
-// Solo se puede eliminar una máquina sin ventas registradas (por ejemplo,
-// creada por error). Si tiene ventas hay que retirarla, para no perder historial.
+// Eliminar es definitivo: borra la máquina, su inventario, sus categorías y
+// sus ventas. Para conservar el historial hay que usar «Retirar».
 async function deleteMachine(machineId, request, env) {
   const db = env.DB;
 
   const machine = await db.prepare("SELECT id, name FROM machines WHERE id = ?").bind(machineId).first();
   if (!machine) throw new HttpError(404, "No se encontró la máquina.");
 
-  const sales = await db
-    .prepare("SELECT COALESCE(SUM(operations), 0) AS ops FROM sales_monthly WHERE machine_id = ?")
-    .bind(machineId)
-    .first();
-  if (Number(sales?.ops || 0) > 0) {
-    throw new HttpError(409, "Esta máquina tiene ventas registradas y no se puede eliminar. Usa «Retirar» para conservar su historial.");
-  }
-
-  await db.batch([
+  const results = await db.batch([
     db.prepare(`
       INSERT INTO inventory_movements
         (id, machine_id, machine_name, product_id, product_name, movement_type, qty_before, qty_after, delta, reason, user_email)
@@ -746,10 +738,12 @@ async function deleteMachine(machineId, request, env) {
     `).bind(machine.name, userEmail(request), machineId),
     db.prepare("DELETE FROM vending_products WHERE vending_id = ?").bind(machineId),
     db.prepare("DELETE FROM vending_categories WHERE vending_id = ?").bind(machineId),
+    db.prepare("DELETE FROM sales_events WHERE machine_id = ?").bind(machineId),
+    db.prepare("DELETE FROM sales_monthly WHERE machine_id = ?").bind(machineId),
     db.prepare("DELETE FROM machines WHERE id = ?").bind(machineId)
   ]);
 
-  return jsonResponse({ ok: true, id: machineId });
+  return jsonResponse({ ok: true, id: machineId, deleted_sales: results[3]?.meta?.changes || 0 });
 }
 
 // ======================================================================
