@@ -25,7 +25,7 @@
             Conectado a Cloudflare D1 · Segmentación y reportes en tiempo real
           </p>
         </div>
-      </div> 
+      </div>
 
       <div class="flex flex-wrap items-center gap-2">
         <button
@@ -73,7 +73,7 @@
     </section>
 
     <!-- Grid principal de 3 columnas -->
-    <main class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <main class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.45fr)] gap-5">
       <!-- Columna 1: Ventas del mes por máquina -->
       <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between">
         <div>
@@ -94,12 +94,17 @@
             </button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300 mb-4">
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Lavadora</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>Secadora</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Vending</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>Retirada</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Error</span>
+          <div class="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 mb-4">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Lavadora</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>Secadora</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Vending</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>Retirada</span>
+              <span class="inline-flex items-center gap-1.5 text-red-500"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0" /><path d="M1.42 9a16 16 0 0 1 21.16 0" /><path d="M8.53 16.11a6 6 0 0 1 6.95 0" /><line x1="12" y1="20" x2="12.01" y2="20" /></svg><span class="text-slate-600 dark:text-slate-300">Error</span></span>
+              <span class="inline-flex items-center gap-1.5 text-slate-400"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0" /><path d="M1.42 9a16 16 0 0 1 21.16 0" /><path d="M8.53 16.11a6 6 0 0 1 6.95 0" /><line x1="12" y1="20" x2="12.01" y2="20" /></svg><span class="text-slate-600 dark:text-slate-300">Fuera de línea</span></span>
+            </div>
           </div>
 
           <div id="machines-list" class="space-y-3">
@@ -137,7 +142,7 @@
         </div>
 
         <p class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-400">
-          Serie histórica 2020–2026 con trazabilidad en D1.
+          <span id="series-range-note">Serie histórica con trazabilidad en D1.</span>
         </p>
       </section>
 
@@ -205,15 +210,7 @@
             <option value="11">Noviembre</option>
             <option value="12" selected>Diciembre</option>
           </select>
-          <select id="report-month-year" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs">
-            <option value="2020">2020</option>
-            <option value="2021">2021</option>
-            <option value="2022">2022</option>
-            <option value="2023">2023</option>
-            <option value="2024">2024</option>
-            <option value="2025">2025</option>
-            <option value="2026" selected>2026</option>
-          </select>
+          <select id="report-month-year" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs"></select>
         </div>
 
         <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
@@ -222,21 +219,37 @@
         </label>
 
         <div id="year-picker" class="hidden pl-7">
-          <select id="report-year" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs">
-            <option value="2020">2020</option>
-            <option value="2021">2021</option>
-            <option value="2022">2022</option>
-            <option value="2023">2023</option>
-            <option value="2024">2024</option>
-            <option value="2025">2025</option>
-            <option value="2026" selected>2026</option>
-          </select>
+          <select id="report-year" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs"></select>
         </div>
 
         <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
           <input type="radio" name="reportMode" value="total" checked onchange="updateReportInputs()" />
           <span>Total histórico (año por año + total)</span>
         </label>
+
+        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
+          <input type="radio" name="reportMode" value="inventory" onchange="updateReportInputs()" />
+          <span>Movimientos de inventario (rellenos y retiros)</span>
+        </label>
+
+        <div id="inventory-picker" class="hidden pl-7 space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <label class="text-[11px] text-slate-500 dark:text-slate-400">Desde
+              <input id="report-inv-from" type="date" class="w-full mt-0.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs" />
+            </label>
+            <label class="text-[11px] text-slate-500 dark:text-slate-400">Hasta
+              <input id="report-inv-to" type="date" class="w-full mt-0.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="report-inv-machine" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs"></select>
+            <select id="report-inv-kind" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs">
+              <option value="all">Todos los movimientos</option>
+              <option value="refill">Solo rellenos</option>
+              <option value="removal">Solo retiros (−)</option>
+            </select>
+          </div>
+        </div>
 
         <div class="pt-1">
           <label for="report-format" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
@@ -285,11 +298,26 @@
           </div>
           <p id="machine-name-hint" class="text-[11px] text-slate-400 mt-1 ml-[4.75rem]">Si lo dejas vacío se numera automáticamente (Lavadora 1, Secadora 1, Vending 1…).</p>
         </div>
+        <div class="flex items-center gap-3">
+          <label for="machine-conn" class="w-16 shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">Conexión</label>
+          <select id="machine-conn" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            <option value="En línea">En línea</option>
+            <option value="Fuera de línea">Fuera de línea</option>
+            <option value="Error de conexión">Error de conexión</option>
+          </select>
+        </div>
+        <p id="machine-retired-note" class="hidden text-xs rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-3 py-2"></p>
         <p id="machine-error" class="text-xs text-red-600 dark:text-red-400 hidden"></p>
       </div>
-      <div class="flex justify-end gap-2">
-        <button type="button" onclick="hideModal('machine-modal')" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Cancelar</button>
-        <button type="button" id="machine-save" onclick="saveMachine()" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50">Guardar</button>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="machine-danger-actions" class="flex gap-2">
+          <button type="button" id="machine-delete" onclick="askDeleteMachine()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-300 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></svg>Eliminar</button>
+          <button type="button" id="machine-retire" onclick="askRetireMachine()" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer">Retirar</button>
+        </div>
+        <div class="flex gap-2 ml-auto">
+          <button type="button" onclick="hideModal('machine-modal')" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Cancelar</button>
+          <button type="button" id="machine-save" onclick="saveMachine()" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50">Guardar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -346,6 +374,23 @@
           <button type="button" onclick="hideModal('product-modal')" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Cancelar</button>
           <button type="button" id="product-save" onclick="saveProduct()" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50">Guardar</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Motivo de retiro de una unidad -->
+  <div id="reason-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-xs p-6 shadow-xl">
+      <h3 class="text-base font-bold mb-1">Retirar una unidad</h3>
+      <p id="reason-product" class="text-xs text-slate-500 dark:text-slate-400 mb-4"></p>
+      <div class="grid gap-2 mb-4">
+        <button type="button" data-reason="Caducado" class="reason-btn px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm text-left cursor-pointer disabled:opacity-50">Caducado</button>
+        <button type="button" data-reason="Dañado" class="reason-btn px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm text-left cursor-pointer disabled:opacity-50">Dañado</button>
+        <button type="button" data-reason="Ajuste de inventario" class="reason-btn px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm text-left cursor-pointer disabled:opacity-50">Ajuste de inventario</button>
+      </div>
+      <p id="reason-error" class="text-xs text-red-600 dark:text-red-400 mb-3 hidden"></p>
+      <div class="flex justify-end">
+        <button type="button" onclick="hideModal('reason-modal')" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer">Cancelar</button>
       </div>
     </div>
   </div>
@@ -495,7 +540,17 @@
 
       const maxVal = Math.max(...list.map((m) => Number(m.month_eur || 0)), 1);
 
-      container.innerHTML = list.map((m) => {
+      const isVisible = (m) => !m.retired || Number(m.month_eur || 0) > 0 || showAllRetired;
+      const hiddenRetired = list.filter((m) => !isVisible(m)).length;
+      const visible = list.filter(isVisible);
+      const retiredCount = list.filter((m) => m.retired).length;
+      const toggleHtml = retiredCount && (hiddenRetired || showAllRetired)
+        ? `<button type="button" onclick="toggleRetired()" class="text-xs text-sky-600 dark:text-sky-400 hover:underline cursor-pointer pt-1">
+             ${showAllRetired ? "Ocultar retiradas sin ventas este mes" : `Mostrar retiradas sin ventas este mes (${hiddenRetired})`}
+           </button>`
+        : "";
+
+      container.innerHTML = visible.map((m) => {
         const amount = Number(m.month_eur || 0);
         const pct = Math.min(100, Math.max(0, (amount / maxVal) * 100));
         const isError = String(m.conn_status || "").toLowerCase().includes("error");
@@ -537,7 +592,11 @@
 
             <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
               <div class="flex items-center justify-between gap-2 text-xs mb-1">
-                <span class="font-medium text-slate-800 dark:text-slate-200 truncate">${escapeHtml(m.machine_name)}</span>
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-medium truncate ${m.retired ? "text-slate-400 dark:text-slate-500" : "text-slate-800 dark:text-slate-200"}">${escapeHtml(m.machine_name)}</span>
+                  ${m.retired ? `<span class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500">Retirada</span>` : ""}
+                  ${!m.retired && m.conn_status !== "En línea" ? connIcon(m.conn_status) : ""}
+                </span>
                 <span class="text-slate-600 dark:text-slate-400 tabular-nums shrink-0">${formatEur(amount)}</span>
               </div>
               <div class="w-full h-2.5 rounded-full bg-slate-200/80 dark:bg-slate-700 overflow-hidden">
@@ -546,7 +605,13 @@
             </div>
           </div>
         `;
-      }).join("");
+      }).join("") + toggleHtml;
+    }
+
+    let showAllRetired = false;
+    function toggleRetired() {
+      showAllRetired = !showAllRetired;
+      renderMachines(dashboardData?.monthlyByMachine || []);
     }
 
     function setRange(range) {
@@ -695,36 +760,108 @@
       }).join("");
     }
 
-    async function loadDashboard() {
-      const statusEl = document.getElementById("sync-status");
-      statusEl.textContent = "Sincronizando con Cloudflare D1...";
-      try {
-        const res = await fetch("/api/dashboard");
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        dashboardData = data;
+    async function fetchJson(url) {
+      const res = await fetch(url);
+      let data = null;
+      try { data = await res.json(); } catch (_) {}
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      return data;
+    }
 
-        document.getElementById("kpi-today-total").textContent = formatEur(data.today?.total);
-        document.getElementById("kpi-today-laundry").textContent = formatEur(data.today?.laundryAndDryers);
-        document.getElementById("kpi-today-vending").textContent = formatEur(data.today?.vending);
-        document.getElementById("kpi-historical-total").textContent = formatEur(data.totalHistoricalEur);
+    function markSynced() {
+      const nowStr = new Date().toLocaleTimeString("es-ES");
+      document.getElementById("sync-status").textContent = "Conectado a Cloudflare D1 · Segmentación y reportes en tiempo real";
+      document.getElementById("footer-sync").textContent = `Conectado a Cloudflare D1 · Última sincronización: ${nowStr}`;
+    }
 
-        renderMachines(data.monthlyByMachine || []);
-        renderChart();
-        renderVending(data.vending || []);
+    function showSyncError(err) {
+      document.getElementById("sync-status").textContent = `Error al sincronizar con D1: ${err.message}`;
+    }
 
-        const nowStr = new Date().toLocaleTimeString("es-ES");
-        statusEl.textContent = "Conectado a Cloudflare D1 · Segmentación y reportes en tiempo real";
-        document.getElementById("footer-sync").textContent = `Conectado a Cloudflare D1 · Última sincronización: ${nowStr}`;
-      } catch (err) {
-        statusEl.textContent = `Error al sincronizar con D1: ${err.message}`;
+    // Ventas (consulta más pesada): al abrir la página y al cambiar máquinas
+    async function loadSales() {
+      const data = await fetchJson("/api/dashboard");
+      dashboardData = { ...(dashboardData || {}), ...data };
+
+      document.getElementById("kpi-today-total").textContent = formatEur(data.today?.total);
+      document.getElementById("kpi-today-laundry").textContent = formatEur(data.today?.laundryAndDryers);
+      document.getElementById("kpi-today-vending").textContent = formatEur(data.today?.vending);
+      document.getElementById("kpi-historical-total").textContent = formatEur(data.totalHistoricalEur);
+      if (data.period) {
+        document.getElementById("series-range-note").textContent =
+          `Serie histórica ${data.period.firstYear}–${data.period.currentYear} con trazabilidad en D1 · hora de Madrid.`;
       }
+
+      renderMachines(data.monthlyByMachine || []);
+      renderChart();
+    }
+
+    // Inventario (consulta ligera): tras cada cambio de stock, producto o categoría
+    async function loadInventory() {
+      const data = await fetchJson("/api/inventory");
+      dashboardData = { ...(dashboardData || {}), vending: data.vending || [] };
+      renderVending(dashboardData.vending);
+    }
+
+    async function loadDashboard() {
+      document.getElementById("sync-status").textContent = "Sincronizando con Cloudflare D1...";
+      try {
+        await Promise.all([loadSales(), loadInventory()]);
+        markSynced();
+      } catch (err) {
+        showSyncError(err);
+      }
+    }
+
+    async function reloadInventory() {
+      try {
+        await loadInventory();
+        markSynced();
+      } catch (err) {
+        showSyncError(err);
+      }
+    }
+
+    const MONTH_LABELS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+    function fillReportSelects() {
+      const period = dashboardData?.period || { firstYear: new Date().getFullYear(), currentYear: new Date().getFullYear(), currentMonth: new Date().getMonth() + 1 };
+      const years = [];
+      for (let y = period.currentYear; y >= period.firstYear; y--) years.push(y);
+      const yearOptions = years.map((y) => `<option value="${y}">${y}</option>`).join("");
+
+      for (const id of ["report-month-year", "report-year"]) {
+        const sel = document.getElementById(id);
+        const prev = sel.value;
+        sel.innerHTML = yearOptions;
+        sel.value = prev && years.includes(Number(prev)) ? prev : String(period.currentYear);
+      }
+
+      const monthSel = document.getElementById("report-month");
+      if (!monthSel.dataset.init) {
+        monthSel.value = String(period.currentMonth).padStart(2, "0");
+        monthSel.dataset.init = "1";
+      }
+
+      const machineSel = document.getElementById("report-inv-machine");
+      const prevMachine = machineSel.value;
+      const vendings = (dashboardData?.monthlyByMachine || []).filter((m) => m.machine_type === "Vending");
+      machineSel.innerHTML = `<option value="">Todas las vending</option>` +
+        vendings.map((m) => `<option value="${escapeHtml(m.machine_id)}">${escapeHtml(m.machine_name)}${m.retired ? " (retirada)" : ""}</option>`).join("");
+      machineSel.value = prevMachine;
+
+      const today = period.today || new Date().toISOString().slice(0, 10);
+      const fromEl = document.getElementById("report-inv-from");
+      const toEl = document.getElementById("report-inv-to");
+      if (!fromEl.value) fromEl.value = `${today.slice(0, 8)}01`;
+      if (!toEl.value) toEl.value = today;
     }
 
     function openReportModal() {
       const modal = document.getElementById("report-modal");
       modal.classList.remove("hidden");
       modal.classList.add("flex");
+      fillReportSelects();
       updateReportInputs();
     }
 
@@ -738,6 +875,7 @@
       const mode = document.querySelector('input[name="reportMode"]:checked')?.value || "total";
       document.getElementById("month-picker").classList.toggle("hidden", mode !== "month");
       document.getElementById("year-picker").classList.toggle("hidden", mode !== "year");
+      document.getElementById("inventory-picker").classList.toggle("hidden", mode !== "inventory");
     }
 
     async function downloadSelectedReport() {
@@ -750,6 +888,18 @@
         params.set("year", document.getElementById("report-month-year").value);
       } else if (mode === "year") {
         params.set("year", document.getElementById("report-year").value);
+      } else if (mode === "inventory") {
+        const from = document.getElementById("report-inv-from").value;
+        const to = document.getElementById("report-inv-to").value;
+        if (!from || !to || from > to) {
+          alert("Elige un rango de fechas válido (la fecha inicial no puede ser posterior a la final).");
+          return;
+        }
+        params.set("from", from);
+        params.set("to", to);
+        params.set("kind", document.getElementById("report-inv-kind").value);
+        const machine = document.getElementById("report-inv-machine").value;
+        if (machine) params.set("machine", machine);
       }
 
       if (format === "csv") {
@@ -762,12 +912,14 @@
       params.set("format", "json");
       const res = await fetch(`/api/reports?${params.toString()}`);
       if (!res.ok) {
-        alert("No se pudo generar el reporte PDF.");
+        let message = `HTTP ${res.status}`;
+        try { message = (await res.json()).error || message; } catch (_) {}
+        alert(`No se pudo generar el reporte: ${message}`);
         return;
       }
       const payload = await res.json();
       const { jsPDF } = window.jspdf;
-      const isWide = mode === "year" || mode === "total";
+      const isWide = mode === "year" || mode === "total" || mode === "inventory";
       const doc = new jsPDF({
         orientation: isWide ? "landscape" : "portrait",
         unit: "pt",
@@ -962,6 +1114,26 @@
         document.getElementById("machine-name-hint").classList.remove("hidden");
       }
 
+      const machine = editingMachineId ? findMachine(editingMachineId) : null;
+      document.getElementById("machine-conn").value = machine?.conn_status || "En línea";
+
+      const danger = document.getElementById("machine-danger-actions");
+      danger.classList.toggle("hidden", !machine);
+      const note = document.getElementById("machine-retired-note");
+      note.classList.toggle("hidden", !machine?.retired);
+      if (machine) {
+        const hasSales = Number(machine.total_operations || 0) > 0;
+        const delBtn = document.getElementById("machine-delete");
+        delBtn.disabled = hasSales;
+        delBtn.title = hasSales
+          ? "Tiene ventas registradas: usa Retirar para conservar su historial"
+          : "Eliminar definitivamente";
+        document.getElementById("machine-retire").textContent = machine.retired ? "Restaurar" : "Retirar";
+        if (machine.retired) {
+          note.textContent = `Máquina retirada el ${formatSqlDate(machine.retired_at)}. Sus ventas se conservan en los reportes.`;
+        }
+      }
+
       renderTypePicker();
       showModal("machine-modal");
       (editingMachineId ? nameInput : idInput).focus();
@@ -971,6 +1143,7 @@
       const btn = document.getElementById("machine-save");
       const id = document.getElementById("machine-id").value.trim();
       const name = document.getElementById("machine-name").value.trim();
+      const connStatus = document.getElementById("machine-conn").value;
       showError("machine-error", "");
 
       if (editingMachineId) {
@@ -985,9 +1158,9 @@
       btn.disabled = true;
       try {
         if (editingMachineId) {
-          await api(`/api/machines/${encodeURIComponent(editingMachineId)}`, "PUT", { name });
+          await api(`/api/machines/${encodeURIComponent(editingMachineId)}`, "PUT", { name, conn_status: connStatus });
         } else {
-          await api("/api/machines", "POST", { id, name });
+          await api("/api/machines", "POST", { id, name, conn_status: connStatus });
         }
         hideModal("machine-modal");
         await loadDashboard();
@@ -996,6 +1169,45 @@
       } finally {
         btn.disabled = false;
       }
+    }
+
+    // "2026-12-10 15:30:00" (UTC) -> "10/12/2026" en hora local del navegador
+    function formatSqlDate(sqlUtc) {
+      const d = new Date(String(sqlUtc || "").replace(" ", "T") + "Z");
+      return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("es-ES");
+    }
+
+    function askRetireMachine() {
+      const machine = findMachine(editingMachineId);
+      if (!machine) return;
+      const id = editingMachineId;
+      const restoring = machine.retired;
+      openConfirm(
+        restoring ? "¿Restaurar máquina?" : "¿Retirar máquina?",
+        restoring
+          ? `"${machine.machine_name}" volverá a aparecer como activa.`
+          : `"${machine.machine_name}" dejará de aparecer como activa${machine.machine_type === "Vending" ? " y su inventario no se podrá modificar" : ""}. Sus ventas se conservan en los reportes y puedes restaurarla cuando quieras.`,
+        async () => {
+          await api(`/api/machines/${encodeURIComponent(id)}/${restoring ? "restore" : "retire"}`, "POST");
+          hideModal("machine-modal");
+          await loadDashboard();
+        }
+      );
+    }
+
+    function askDeleteMachine() {
+      const machine = findMachine(editingMachineId);
+      if (!machine) return;
+      const id = editingMachineId;
+      openConfirm(
+        "¿Eliminar máquina?",
+        `Vas a eliminar "${machine.machine_name}"${machine.machine_type === "Vending" ? " junto con sus productos y categorías" : ""}. Este cambio es permanente y no se puede deshacer. ¿Deseas continuar?`,
+        async () => {
+          await api(`/api/machines/${encodeURIComponent(id)}`, "DELETE");
+          hideModal("machine-modal");
+          await loadDashboard();
+        }
+      );
     }
 
     // ---------- Modal de producto ----------
@@ -1078,7 +1290,7 @@
     }
 
     async function refreshCategories() {
-      await loadDashboard();
+      await reloadInventory();
       currentCategories = findVending(productMachineId)?.categories || [];
       if (!currentCategories.some((c) => c.id === selectedCategoryId)) selectedCategoryId = "";
       setCategoryCurrent();
@@ -1260,7 +1472,7 @@
           await api(`/api/vending/${encodeURIComponent(productMachineId)}/products`, "POST", payload);
         }
         hideModal("product-modal");
-        await loadDashboard();
+        await reloadInventory();
       } catch (err) {
         showError("product-error", err.message);
       } finally {
@@ -1304,21 +1516,52 @@
         async () => {
           await api(`/api/products/${encodeURIComponent(productId)}`, "DELETE");
           hideModal("product-modal");
-          await loadDashboard();
+          await reloadInventory();
         }
       );
     }
 
-    async function adjustStock(productId, action, btn) {
-      btn.disabled = true;
+    async function adjustStock(productId, action, btn, reason) {
+      if (btn) btn.disabled = true;
       try {
-        await api(`/api/products/${encodeURIComponent(productId)}/adjust`, "POST", { action });
-        await loadDashboard();
+        await api(`/api/products/${encodeURIComponent(productId)}/adjust`, "POST", { action, reason });
+        await reloadInventory();
+        return true;
       } catch (err) {
-        alert(`No se pudo actualizar el stock: ${err.message}`);
-        btn.disabled = false;
+        if (btn) {
+          alert(`No se pudo actualizar el stock: ${err.message}`);
+          btn.disabled = false;
+        }
+        throw err;
       }
     }
+
+    let reasonProductId = null;
+
+    function openReasonModal(productId) {
+      const found = findProduct(productId);
+      if (!found) return;
+      reasonProductId = productId;
+      document.getElementById("reason-product").textContent =
+        `${found.item.product_name} · stock ${found.item.stock}/${found.item.max_stock}. ¿Por qué se retira?`;
+      showError("reason-error", "");
+      document.querySelectorAll(".reason-btn").forEach((b) => { b.disabled = false; });
+      showModal("reason-modal");
+    }
+
+    document.addEventListener("click", async (event) => {
+      const btn = event.target.closest(".reason-btn");
+      if (!btn || btn.disabled || !reasonProductId) return;
+      const all = document.querySelectorAll(".reason-btn");
+      all.forEach((b) => { b.disabled = true; });
+      try {
+        await adjustStock(reasonProductId, "dec", null, btn.dataset.reason);
+        hideModal("reason-modal");
+      } catch (err) {
+        showError("reason-error", err.message);
+        all.forEach((b) => { b.disabled = false; });
+      }
+    });
 
     // Un solo manejador para todos los botones con data-action
     document.addEventListener("click", (event) => {
@@ -1329,7 +1572,8 @@
       if (action === "edit-machine") openMachineModal(machineId);
       else if (action === "add-product") openProductModal(machineId);
       else if (action === "edit-product") openProductModal(null, productId);
-      else if (action === "inc" || action === "dec" || action === "refill") adjustStock(productId, action, btn);
+      else if (action === "dec") openReasonModal(productId);
+      else if (action === "inc" || action === "refill") adjustStock(productId, action, btn).catch(() => {});
     });
 
     // Cerrar modales con la tecla Escape
@@ -1339,7 +1583,7 @@
         return closeCategoryMenu();
       }
       // Cierra solo el modal que está encima
-      const openId = ["confirm-modal", "product-modal", "machine-modal", "report-modal"]
+      const openId = ["confirm-modal", "reason-modal", "product-modal", "machine-modal", "report-modal"]
         .find((id) => !document.getElementById(id).classList.contains("hidden"));
       if (openId === "report-modal") closeReportModal();
       else if (openId) hideModal(openId);
